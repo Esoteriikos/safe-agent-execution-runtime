@@ -2,6 +2,16 @@
 
 A runtime where an AI agent can try something, fail, and leave no damage: every file, database and network action the agent takes is journaled inside a Firecracker microVM and can be undone, step by step or as a whole. The question it answers: can an agent try something, fail, and leave no damage behind?
 
+## Review in the browser
+
+![The review screen for one failed run on Firecracker: seven steps with their file and database actions, the time each took and whether it can be undone; one refused command in red with the policy reason; the diff of the selected file edit; and three forks side by side with the kept one marked](docs/review.png)
+
+```sh
+uv run saferun review          # http://127.0.0.1:8765, one screen per run
+```
+
+Look at the steps table: every file, database and network action in order, how long each step took, whether it can be undone, and the `curl ... | sh` command the default policy refused with the pattern that matched. The right side holds the before and after of the selected action and the three forks of this run side by side, with the kept one marked. Apply opens a confirmation that lists the files and statements it will write; undo and apply call the same code as the CLI. Taken by `scripts/review_screenshot.py` from run `run-6d02b7706f` on the Firecracker backend in the `measure` workflow (GitHub `ubuntu-24.04` runner, commit 0e210dd, run 52018552434): a scripted agent, a throwaway project and SQLite database, then a race of three scripted candidates from the run's snapshot.
+
 ## Quickstart
 
 Needs a Linux host with `/dev/kvm`, the `firecracker` binary on `PATH`, Python 3.12+ and `uv`. Docker is used once to build the guest filesystem.
