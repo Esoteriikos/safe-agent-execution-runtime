@@ -61,6 +61,8 @@ jobs:
         run: uv run python scripts/parallel_forks.py --backend firecracker
       - name: Fork identity on Firecracker
         run: uv run python scripts/fork_identity.py --backend firecracker
+      - name: Journal load test on Firecracker
+        run: uv run python scripts/load_journal.py --backend firecracker
       - name: Firecracker logs on failure
         if: failure()
         run: find "$SAFERUN_FC_STATE" -name firecracker.log -exec sh -c 'echo "== $1"; tail -n 50 "$1"' _ {} \; 2>/dev/null || true
@@ -90,6 +92,8 @@ jobs:
         run: uv run python scripts/parallel_forks.py --backend docker
       - name: Fork identity on Docker
         run: uv run python scripts/fork_identity.py --backend docker
+      - name: Journal load test on Docker
+        run: uv run python scripts/load_journal.py --backend docker
       - uses: actions/upload-artifact@v4
         if: always()
         with:

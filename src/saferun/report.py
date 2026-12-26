@@ -32,6 +32,12 @@ def format_journal(journal: Journal, run_id: str) -> str:
     total = len(entries)
     irreversible = sum(1 for e in entries if not e.reversible)
     lines.append(f"{total} actions, {irreversible} irreversible")
+    for step, _started, tool, summary in journal.steps(run_id):
+        if tool.startswith("denied:"):
+            lines.append(f"denied at step {step}: {tool[7:]} {summary}")
+    for e in entries:
+        if not e.reversible and not e.undone_at:
+            lines.append(f"cannot be undone: step {e.step} {e.action.summary()} ({e.reason})")
     return "\n".join(lines)
 
 

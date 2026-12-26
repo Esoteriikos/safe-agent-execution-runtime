@@ -1,0 +1,130 @@
+{
+  "command": "uv run python scripts/fork_identity.py --backend firecracker --forks 4",
+  "environment": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "78481f6",
+    "backend": "firecracker",
+    "timestamp": "2026-12-26T11:53:53+00:00",
+    "firecracker": [
+      "Firecracker v1.10.1"
+    ],
+    "kernel": "/home/runner/work/safe-agent-execution-runtime/safe-agent-execution-runtime/images/vmlinux"
+  },
+  "forks": 4,
+  "without_fresh_identity": {
+    "forks": 4,
+    "shared": [
+      "hostname",
+      "machine_id",
+      "process_random",
+      "time"
+    ],
+    "clock_drift_s": [
+      2.2601184844970703,
+      2.3300182819366455,
+      2.3734447956085205,
+      2.410712480545044
+    ],
+    "restore_all_s": 0.334628562000006,
+    "probes": [
+      {
+        "hostname": "saferun-230c255a1b",
+        "machine_id": "b0a9152cbd8e47d36413533a68d4ac84",
+        "boot_id": "e47591f4-bfb3-4007-9304-7c156266e0cc",
+        "process_random": 0.5206098162664845,
+        "kernel_random": "4b02123918d050231994d31d8affb6f3",
+        "uuid": "abd4f5d4-4105-40d1-a726-d8fad8f2a20f",
+        "time": 1798286030.4661908,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-230c255a1b",
+        "machine_id": "b0a9152cbd8e47d36413533a68d4ac84",
+        "boot_id": "0fb36e9b-8d32-41a5-8835-26796f80c4d1",
+        "process_random": 0.5206098162664845,
+        "kernel_random": "4462ab8149baaf9b071116a9fd30b44c",
+        "uuid": "b81e0fa0-1a5f-4e6a-8560-bb660647385a",
+        "time": 1798286030.396291,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-230c255a1b",
+        "machine_id": "b0a9152cbd8e47d36413533a68d4ac84",
+        "boot_id": "e2240c52-8c61-4d60-9e7d-f1ec91b4681c",
+        "process_random": 0.5206098162664845,
+        "kernel_random": "9930a0b29b86fa41a5a855bff34ce3a9",
+        "uuid": "34711fb7-0282-4000-9d46-f7533121095a",
+        "time": 1798286030.3528645,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-230c255a1b",
+        "machine_id": "b0a9152cbd8e47d36413533a68d4ac84",
+        "boot_id": "9f8b0835-354c-4fc8-8d4c-5737ea3a6e9b",
+        "process_random": 0.5206098162664845,
+        "kernel_random": "87cba280d58d3087130e715dee7ecf97",
+        "uuid": "9543c42d-2de1-421a-b890-8b8a58199a68",
+        "time": 1798286030.3155968,
+        "pid": 1
+      }
+    ]
+  },
+  "with_fresh_identity": {
+    "forks": 4,
+    "shared": [
+      "time"
+    ],
+    "clock_drift_s": [
+      2.791287660598755,
+      2.868619918823242,
+      2.9580721855163574,
+      3.0398168563842773
+    ],
+    "restore_all_s": 0.41492089299998725,
+    "probes": [
+      {
+        "hostname": "saferun-9d0faec42b",
+        "machine_id": "c5b60867a6a568a109ccce2a5f541803",
+        "boot_id": "1e85f230-0b15-44c4-b9d0-aeb161513b1c",
+        "process_random": 0.9744656493762586,
+        "kernel_random": "ff3dcad0a3c9a768ba36b3f63ff8dd09",
+        "uuid": "bf0d880c-62ee-4963-afb7-c6916fc14f93",
+        "time": 1798286030.5321088,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-fced47ca65",
+        "machine_id": "d64b462425b2a96fd6e493082f41dcd0",
+        "boot_id": "37514163-70d2-4ca9-a614-da9e54a2fdc3",
+        "process_random": 0.9577733826675076,
+        "kernel_random": "505dbb4fe7ec3db6c6f6dddf9032eca1",
+        "uuid": "53991dd5-2510-4f2c-b3c5-8f98771ab060",
+        "time": 1798286030.4547765,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-82a6d5ebf2",
+        "machine_id": "f16070aa4b62e59f0f5559ff5a73d8ed",
+        "boot_id": "179e69f1-ee5d-48f2-a87e-acb3914dd266",
+        "process_random": 0.5183371304006974,
+        "kernel_random": "877db3b1481a71f2c6cca57b0268682b",
+        "uuid": "7e5bd74b-4582-4a52-ba54-1a66eac098b7",
+        "time": 1798286030.3653243,
+        "pid": 1
+      },
+      {
+        "hostname": "saferun-de87da19de",
+        "machine_id": "5b37b47495120a5c3da890b816eafe31",
+        "boot_id": "31c626b8-4c84-4734-ba9d-46aa9fe4ed00",
+        "process_random": 0.17532602005609388,
+        "kernel_random": "3772d43cb643f944b4bd40c78ff2fe67",
+        "uuid": "1b828a9f-0e74-46ef-86bc-43f913a6b844",
+        "time": 1798286030.2835796,
+        "pid": 1
+      }
+    ]
+  }
+}

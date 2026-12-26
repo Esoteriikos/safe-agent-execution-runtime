@@ -51,8 +51,12 @@ uv run saferun run "add a /health endpoint and a test for it" \
 uv run saferun diff run-…       # every file, database and network change, before anything is applied
 uv run saferun apply run-…      # or: uv run saferun undo run-…   /   undo run-… --step 3
 uv run saferun fork run-… --task "same, but keep the old route too"
+uv run saferun race "make the tests pass" --n 3 --check "pytest -q" --workdir ./myproject
+uv run saferun review                # web app: replay any run step by step, undo or apply it
 uv run saferun journal run-…
 ```
+
+`race` starts several candidates from the same snapshot, each as its own staged run with a fresh machine identity, scores them by the check command, the agent's own verdict and the number of actions that cannot be undone, keeps the best and discards the rest. `--policy rules.json` (or `SAFERUN_POLICY`) names the commands, services and hosts a run may use and whether an action that cannot be undone is allowed, warned about or refused; refusals show up as steps in the journal and in the review.
 
 The model is any server that speaks the OpenAI chat API (`SAFERUN_API_BASE`, `SAFERUN_MODEL`, `SAFERUN_API_KEY`). `--provider scripted --script examples/bad_release.json` replays a fixed list of tool calls instead.
 
@@ -71,6 +75,8 @@ Both backends are measured by the `measure` workflow on GitHub-hosted `ubuntu-24
 | snapshot of a running sandbox (8 MiB workspace), Docker | fresh container + copy the workspace in: 2.74 s | 0.06 s, 8.4 MB on disk | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/bench_snapshot.py --backend docker` |
 | 4 forks in parallel, keep the one that passes, Firecracker | sequential fresh attempts until one passes (3 needed): 2.02 s | 0.16 s wall | GitHub ubuntu-24.04 runner, KVM | d84d8d8 | `uv run python scripts/parallel_forks.py --backend firecracker` |
 | 4 forks in parallel, keep the one that passes, Docker | sequential fresh attempts until one passes (3 needed): 20.01 s | 0.28 s wall | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/parallel_forks.py --backend docker` |
+| machine identity shared by 4 forks of one snapshot, Firecracker | plain snapshot restore: hostname, machine id and the agent's random state are the same in every fork | every fork has its own hostname, machine id, entropy and random state; only the clock agrees, set to the host's time | GitHub ubuntu-24.04 runner, KVM | 78481f6 | `uv run python scripts/fork_identity.py --backend firecracker` |
+| machine identity shared by 4 forks of one snapshot, Docker | `docker commit` restore: the same machine id in every fork | every fork has its own hostname and machine id | GitHub ubuntu-24.04 runner | 78481f6 | `uv run python scripts/fork_identity.py --backend docker` |
 
 The failing-run suite (`scripts/failing_runs.py`) is 20 scripted runs that edit files, change a SQLite database and call an HTTP service standing in for GitHub, then fail. A fresh container per attempt discards file changes only; the journal also reverses the database changes, and every remote request it cannot reverse is named in the undo report with its method, host and path.
 
@@ -85,6 +91,10 @@ The hard problem is undoing changes across systems that share no transaction: a 
 - **Network**: a recording proxy for plain HTTP from inside the sandbox, and direct recording for broker calls. Requests that change remote state are recorded with their method, host, path and request body, and the undo report lists each one.
 - **Undo**: walks the journal backwards. Undoing one step checks that no later step touched the same file and otherwise names the step to undo first, so a partial undo never produces a state no run ever had.
 - **Staged runs**: the run happens on a copy; `diff` shows every change and `apply` writes them to the real directory and replays the recorded statements on the real database.
+- **Forks are new machines**: after every snapshot restore the host sends the guest a new hostname, a new machine id, 64 bytes of entropy with a forced reseed of the kernel's random generator, the host's time and a reseed of the agent's own random state, so two forks of one snapshot never agree on anything a program could use to tell them apart as the same machine.
+- **Races**: candidates run as staged forks of one snapshot, so a loser costs nothing to discard: nothing it did reaches the real directory or database, and only the winner's journal is kept for `diff` and `apply`.
+- **Rules**: a policy file is checked before each command, statement and request. A refusal is a journal step the agent sees and the review shows, so what the agent tried is on record.
+- **Review**: `saferun review` serves a web app from the journal alone: runs, the journal with warnings, the state of the files after any step, the preview, and undo or apply from the page.
 
 ## Resume names
 

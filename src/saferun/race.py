@@ -24,6 +24,7 @@ from typing import Any
 from saferun.agent import AgentLoop
 from saferun.agent.providers import Provider
 from saferun.journal import Journal
+from saferun.policy import Policy
 from saferun.runtime import RunContext, RunOptions
 from saferun.sandbox import SandboxConfig, SnapshotRef
 from saferun.secrets import SecretBroker
@@ -110,6 +111,7 @@ def race(
     broker: Callable[[], SecretBroker | None] = SecretBroker,
     parallel: bool = True,
     max_steps: int = 30,
+    policy: Policy | None = None,
 ) -> RaceResult:
     if not candidates:
         raise ValueError("a race needs at least one candidate")
@@ -125,6 +127,7 @@ def race(
             parent_run=parent_run,
             snapshot=snapshot,
             meta={"race": task, "candidate": cand.name},
+            policy=policy or Policy(),
         )
         ctx = RunContext(home, config, options, broker=broker()).open()
         error: str | None = None

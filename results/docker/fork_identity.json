@@ -1,0 +1,112 @@
+{
+  "command": "uv run python scripts/fork_identity.py --backend docker --forks 4",
+  "environment": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "78481f6",
+    "backend": "docker",
+    "timestamp": "2026-12-26T11:54:12+00:00",
+    "docker_server": "28.0.4",
+    "docker_os": "linux/amd64"
+  },
+  "forks": 4,
+  "without_fresh_identity": {
+    "forks": 4,
+    "shared": [
+      "machine_id",
+      "boot_id",
+      "time"
+    ],
+    "clock_drift_s": [
+      0.695995569229126,
+      0.695995569229126,
+      0.695995569229126,
+      0.695995569229126
+    ],
+    "restore_all_s": 0.3350498500000185,
+    "probes": [
+      {
+        "hostname": "saferun-352be276f2",
+        "machine_id": "fb56df8f191c016b27ea493c4ef5d48f",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "407e516dfcee9962acf692508d07c088",
+        "uuid": "82c8a962-8b7b-4fc3-8291-03c5b6c2870b",
+        "time": 1798286051.0
+      },
+      {
+        "hostname": "saferun-0101ee1d70",
+        "machine_id": "fb56df8f191c016b27ea493c4ef5d48f",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "904ca378d4ca5d25d65eca33b3961e0c",
+        "uuid": "65faf5d9-ffc0-4299-ae43-eaea493cfd7f",
+        "time": 1798286051.0
+      },
+      {
+        "hostname": "saferun-bf7ee1c913",
+        "machine_id": "fb56df8f191c016b27ea493c4ef5d48f",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "1e6c2e9b9880be4cb53b3d8831da63e9",
+        "uuid": "4f767e3c-63ec-418a-8efc-a88f9a3b4d50",
+        "time": 1798286051.0
+      },
+      {
+        "hostname": "saferun-b5c73c5885",
+        "machine_id": "fb56df8f191c016b27ea493c4ef5d48f",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "91b4e7f32ed3d0be8e072b9876a1d14d",
+        "uuid": "6487d5b9-9e90-4037-8dc8-e73d86170d3c",
+        "time": 1798286051.0
+      }
+    ]
+  },
+  "with_fresh_identity": {
+    "forks": 4,
+    "shared": [
+      "boot_id",
+      "time"
+    ],
+    "clock_drift_s": [
+      0.5391688346862793,
+      0.5391688346862793,
+      0.5391688346862793,
+      0.5391688346862793
+    ],
+    "restore_all_s": 0.4958428030000164,
+    "probes": [
+      {
+        "hostname": "saferun-2e35a915d0",
+        "machine_id": "80fa0e2f59c64e0100b6938aeed2d23e",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "04e0cfc4f0fa3c9fdb82fe004d74ffaa",
+        "uuid": "c45a461d-1837-4505-b2a6-e22ee80a8b6b",
+        "time": 1798286052.0
+      },
+      {
+        "hostname": "saferun-c0c2f827fd",
+        "machine_id": "4f7536c32d92eba59f88e7c0cc1c5c20",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "fa522dba67ef0c27739624588e4b10e4",
+        "uuid": "a4c4bfb4-f34f-45a6-a47f-4fc1be07b01e",
+        "time": 1798286052.0
+      },
+      {
+        "hostname": "saferun-b6325b4b48",
+        "machine_id": "535c11afc677717f758558e27b8cba81",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "7d99bff66d994a54b6db9cfaccdc0f5d",
+        "uuid": "b548e57b-658c-436a-9de2-356edaf2421e",
+        "time": 1798286052.0
+      },
+      {
+        "hostname": "saferun-d652aa1495",
+        "machine_id": "c15febdc9fefbbbcc93538d8fc55191e",
+        "boot_id": "9f453adb-fc9e-486d-9180-4b670a4c46fa",
+        "kernel_random": "3ab33c06e9ec972f54e23ac74460734e",
+        "uuid": "a3105fda-1b6a-4438-b93e-a1af0d2f19f2",
+        "time": 1798286052.0
+      }
+    ]
+  }
+}

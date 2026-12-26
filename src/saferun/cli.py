@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sqlite3
 import sys
 import tempfile
@@ -11,8 +12,10 @@ from pathlib import Path
 from saferun import __version__
 from saferun.agent import AgentLoop, OpenAICompatibleProvider, ScriptedProvider, load_script
 from saferun.journal import Journal
+from saferun.policy import Policy
 from saferun.race import Candidate, race
 from saferun.report import format_diff, format_journal
+from saferun.review import ReviewServer
 from saferun.runtime import RunContext, RunOptions, apply_run, resolve_home, undo_run
 from saferun.sandbox import BACKENDS, SandboxConfig
 from saferun.secrets import SecretBroker
@@ -39,6 +42,11 @@ def _config(args: argparse.Namespace) -> SandboxConfig:
     return cfg
 
 
+def _policy(args: argparse.Namespace) -> Policy:
+    path = getattr(args, "policy", None)
+    return Policy.load(path) if path else Policy.from_env()
+
+
 def _provider(args: argparse.Namespace, task: str) -> tuple[object, str]:
     if args.provider == "scripted":
         if not args.script:
@@ -56,6 +64,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         source_dir=Path(args.workdir).resolve() if args.workdir else None,
         db_path=Path(args.db).resolve() if args.db else None,
         staged=args.staged,
+        policy=_policy(args),
     )
     broker = SecretBroker()
     ctx = RunContext(home, _config(args), options, broker=broker).open()
@@ -161,6 +170,7 @@ def cmd_race(args: argparse.Namespace) -> int:
         parent_run=parent_run,
         parallel=not args.sequential,
         max_steps=args.max_steps,
+        policy=_policy(args),
     )
     print(result.text())
     if result.winner is None:
@@ -187,6 +197,7 @@ def cmd_fork(args: argparse.Namespace) -> int:
         staged=not args.apply,
         parent_run=parent.id,
         snapshot=parent.snapshot,
+        policy=_policy(args),
     )
     cfg = SandboxConfig(backend=parent.backend)
     ctx = RunContext(home, cfg, options, broker=SecretBroker()).open()
@@ -196,6 +207,19 @@ def cmd_fork(args: argparse.Namespace) -> int:
     print(f"run {result.run_id} {result.status}: {result.summary}")
     print(format_journal(ctx.journal, result.run_id))
     return 0 if result.status == "succeeded" else 1
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Serve the review web app: replay runs step by step, undo or apply them."""
+    server = ReviewServer(resolve_home(args.home), host=args.host, port=args.port)
+    print(f"review app at {server.url}  (Ctrl-C to stop)")
+    if args.once:
+        server.start()
+        server.stop()
+        return 0
+    with contextlib.suppress(KeyboardInterrupt):
+        server.serve_forever()
+    return 0
 
 
 def make_demo_workspace(root: Path) -> tuple[Path, Path]:
@@ -271,6 +295,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--image", help="docker image (docker backend)")
         p.add_argument("--network", help="docker network mode (docker backend)")
 
+    def add_policy(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--policy", help="JSON or TOML rules file ($SAFERUN_POLICY)")
+
     def add_provider(p: argparse.ArgumentParser) -> None:
         p.add_argument("--provider", default="openai", choices=["openai", "scripted"])
         p.add_argument("--script", help="JSON script for the scripted provider")
@@ -285,6 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--staged", action="store_true", help="record changes without applying them")
     add_backend(p)
     add_provider(p)
+    add_policy(p)
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("runs", help="list runs")
@@ -307,6 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--task")
     p.add_argument("--apply", action="store_true", help="apply the fork's result (default: staged)")
     add_provider(p)
+    add_policy(p)
     p.set_defaults(func=cmd_fork)
     p = sub.add_parser("race", help="run several candidates from one start and keep the best")
     p.add_argument("task", nargs="?", help="what every candidate should do")
@@ -322,7 +351,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", help="model name ($SAFERUN_MODEL)")
     p.add_argument("--max-steps", type=int, default=30)
     add_backend(p)
+    add_policy(p)
     p.set_defaults(func=cmd_race)
+    p = sub.add_parser("review", help="web app: replay a run step by step, undo or apply it")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--once", action="store_true", help=argparse.SUPPRESS)
+    p.set_defaults(func=cmd_review)
     p = sub.add_parser("demo", help="scripted failing run on a throwaway workspace, then undo")
     add_backend(p)
     p.set_defaults(func=cmd_demo)

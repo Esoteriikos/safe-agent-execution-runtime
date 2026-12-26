@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from saferun.journal import Journal, NetworkAction
+from saferun.policy import host_allowed
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -90,7 +91,7 @@ class RecordingProxy:
                     target_path += "?" + parts.query
                 length = int(self.headers.get("Content-Length") or 0)
                 body = self.rfile.read(length) if length else b""
-                if proxy.allow_hosts is not None and parts.hostname not in proxy.allow_hosts:
+                if not host_allowed(parts.hostname or "", proxy.allow_hosts):
                     proxy._record(self.command, parts.netloc, target_path, body, 403)
                     self.send_error(403, "host not allowed")
                     return
@@ -128,7 +129,7 @@ class RecordingProxy:
 
             def do_CONNECT(self) -> None:  # noqa: N802
                 host, _, port = self.path.partition(":")
-                if proxy.allow_hosts is not None and host not in proxy.allow_hosts:
+                if not host_allowed(host, proxy.allow_hosts):
                     proxy._record("CONNECT", self.path, "", b"", 403)
                     self.send_error(403, "host not allowed")
                     return

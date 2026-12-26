@@ -58,7 +58,12 @@ class Workspace:
         parts = [p for p in rel.replace("\\", "/").split("/") if p not in ("", ".")]
         if any(p == ".." for p in parts):
             raise ValueError(f"path escapes the workspace: {rel!r}")
-        return self.root.joinpath(*parts) if parts else self.root
+        target = self.root.joinpath(*parts) if parts else self.root
+        # A symlink inside the workspace must not lead outside it either.
+        real = target.resolve()
+        if real != self.root and self.root not in real.parents:
+            raise ValueError(f"path escapes the workspace through a link: {rel!r}")
+        return target
 
     def rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()

@@ -76,6 +76,20 @@ class JournaledConnection:
         self._step = step
         self.database = database
 
+    def irreversible_reason(self, sql: str) -> str | None:
+        """Before running `sql`: why it could not be undone, or None if it can.
+        Used by the policy to warn or refuse ahead of the statement."""
+        op, table = classify(sql)
+        if op == "alter":
+            return "ALTER TABLE has no recorded compensation"
+        if op in ("insert", "update", "delete", "drop_table") and table:
+            schema = self._schema("table", table)
+            if schema and "WITHOUT ROWID" in schema.upper():
+                return f"table {table} has no rowid; its rows cannot be diffed"
+        if op == "other":
+            return "statement type not understood; no compensation recorded"
+        return None
+
     # ----- snapshots of one table -----------------------------------
     def _columns(self, table: str) -> list[str]:
         return [r[1] for r in self.conn.execute(f"PRAGMA table_info({q(table)})")]
