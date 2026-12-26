@@ -443,7 +443,12 @@ class ReviewApp:
             f"<span class='{'bad' if refused else ''}'><b>{len(refused)}</b> refused</span>"
             f"<span><b>{len(undone)}</b> undone</span>"
             f"<span><b>{fmt_s(total_s)}</b> in steps</span>"
-            f"<span>started <b>{esc(rec.created_at[:19].replace('T', ' '))}</b> UTC</span></span>"
+            + (
+                f"<span><b>{fmt_s(rec.meta['snapshot_s'])}</b> snapshot at close</span>"
+                if isinstance(rec.meta.get("snapshot_s"), (int, float))
+                else ""
+            )
+            + f"<span>started <b>{esc(rec.created_at[:19].replace('T', ' '))}</b> UTC</span></span>"
         )
         base = f"/run/{quote(run_id, safe='')}"
         buttons = (
@@ -740,7 +745,7 @@ class ReviewApp:
                     "refused": str(sum(1 for s in steps if s.refused)),
                     "undone": str(sum(1 for e in entries if e.undone_at)),
                     "files changed": str(len(files)),
-                    "took": esc(
+                    "wall time": esc(
                         fmt_s(r.meta["race_duration_s"])
                         if isinstance(r.meta.get("race_duration_s"), (int, float))
                         else fmt_s(sum(s.duration_s or 0.0 for s in steps))
@@ -752,7 +757,7 @@ class ReviewApp:
         body = ""
         for key in (
             "candidate", "result", "status", "check", "steps", "actions", "cannot undo",
-            "refused", "undone", "files changed", "took", "summary",
+            "refused", "undone", "files changed", "wall time", "summary",
         ):  # fmt: skip
             body += (
                 f"<tr><th>{key}</th>"

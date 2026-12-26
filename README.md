@@ -4,13 +4,13 @@ A runtime where an AI agent can try something, fail, and leave no damage: every 
 
 ## Review in the browser
 
-![The review screen for one failed run on Firecracker: seven steps with their file and database actions, the time each took and whether it can be undone; one refused command in red with the policy reason; the diff of the selected file edit; and three forks side by side with the kept one marked](docs/review.png)
+![The review screen for one failed run on Firecracker: eight steps with their file and database actions, the time each took and whether it can be undone; a check command whose byte-code write the journal caught; one refused command in red with the policy reason; the diff of the selected file edit; and three forks side by side, the kept one marked, with the check passed in one and failed in two](docs/review.png)
 
 ```sh
 uv run saferun review          # http://127.0.0.1:8765, one screen per run
 ```
 
-Look at the steps table: every file, database and network action in order, how long each step took, whether it can be undone, and the `curl ... | sh` command the default policy refused with the pattern that matched. The right side holds the before and after of the selected action and the three forks of this run side by side, with the kept one marked. Apply opens a confirmation that lists the files and statements it will write; undo and apply call the same code as the CLI. Taken by `scripts/review_screenshot.py` from run `run-6d02b7706f` on the Firecracker backend in the `measure` workflow (GitHub `ubuntu-24.04` runner, commit 0e210dd, run 52018552434): a scripted agent, a throwaway project and SQLite database, then a race of three scripted candidates from the run's snapshot.
+Look at the steps table: every file and database action in order, how long each step took, whether it can be undone, the check command whose stray `__pycache__` write the journal recorded like any other change, and the `curl ... | sh` command the default policy refused with the pattern that matched. The right side holds the before and after of the selected action and the three forks of this run side by side: each changed the file, the check passed in the kept one and failed in the two discarded ones. The snapshot taken at close is timed apart from the steps. Apply opens a confirmation that lists the files and statements it will write; undo and apply call the same code as the CLI. Taken by `scripts/review_screenshot.py` from run `run-577861996f` on the Firecracker backend in the `measure` workflow (GitHub `ubuntu-24.04` runner, commit 069c42b, run 52021665390): a scripted agent on a throwaway project and SQLite database, then a race of three scripted candidates from the run's snapshot judged by `python3 tests/check_price.py`.
 
 ## Quickstart
 

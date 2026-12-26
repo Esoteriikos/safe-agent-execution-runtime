@@ -1,30 +1,30 @@
 {
   "command": "uv run python scripts/review_screenshot.py --backend firecracker --out docs/review.png",
   "environment": {
-    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
     "machine": "x86_64",
     "cpu_count": 4,
     "python": "3.12.3",
-    "saferun_commit": "15340fb",
+    "saferun_commit": "781ca09",
     "backend": "firecracker",
-    "timestamp": "2026-12-26T22:35:17+00:00",
+    "timestamp": "2026-12-26T23:02:36+00:00",
     "firecracker": [
       "Firecracker v1.10.1"
     ],
     "kernel": "/home/runner/work/safe-agent-execution-runtime/safe-agent-execution-runtime/images/vmlinux"
   },
-  "run": "run-6d02b7706f",
+  "run": "run-577861996f",
   "run_status": "failed",
   "forks": [
-    "run-b72727c199",
-    "run-f51c3724f0",
-    "run-65eeacc143"
+    "run-bcce65ae61",
+    "run-2c2bf4013c",
+    "run-c1f749b757"
   ],
-  "kept": "run-b72727c199",
+  "kept": "run-bcce65ae61",
   "viewport": [
     1280,
     900
   ],
-  "png_bytes": 194752,
+  "png_bytes": 217734,
   "console_errors": []
 }
