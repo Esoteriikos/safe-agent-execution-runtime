@@ -60,14 +60,24 @@ Secrets never enter the sandbox. The agent calls `send_request("github", "POST",
 
 ## Results
 
+Both backends are measured by the `measure` workflow on GitHub-hosted `ubuntu-24.04` runners (4 vCPU, x86_64, Firecracker v1.10.1, Docker 28), which expose `/dev/kvm`. The same scripts run on any Linux host with KVM; `docs/gpu-runbook.md` lists them in order. Medians of 5 where a time is given.
+
 | measurement | baseline | this project | hardware | commit | command |
 |---|---|---|---|---|---|
-| failing runs fully reverted (of 20) | fresh container per attempt | | | | `uv run python scripts/failing_runs.py` |
-| snapshot: wall time, disk | start a fresh container | | | | `uv run python scripts/bench_snapshot.py` |
-| fork: wall time, disk | start a fresh container | | | | `uv run python scripts/bench_snapshot.py` |
-| 4 forks in parallel, keep the one that passes | 4 sequential attempts | | | | `uv run python scripts/parallel_forks.py` |
+| failing runs fully reverted (of 20), Firecracker | fresh microVM per attempt: 7/20 | 14/20 fully reverted, 19/20 local files and database restored, 6 runs list an exception | GitHub ubuntu-24.04 runner, KVM | d84d8d8 | `uv run python scripts/failing_runs.py --backend firecracker` |
+| failing runs fully reverted (of 20), Docker | fresh container per attempt: 7/20 | 14/20 fully reverted, 19/20 local state restored | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/failing_runs.py --backend docker` |
+| snapshot: wall time, disk (8 MiB workspace, 82 files), Firecracker | fresh microVM + copy workspace in: 0.77 s | snapshot 2.98 s, 1074 MB (memory file + disk copy) | GitHub ubuntu-24.04 runner, KVM | d84d8d8 | `uv run python scripts/bench_snapshot.py --backend firecracker` |
+| snapshot: wall time, disk, Docker | fresh container + copy workspace in: 2.74 s | snapshot 0.06 s, 8.4 MB (image layer) | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/bench_snapshot.py --backend docker` |
+| fork from snapshot: wall time, Firecracker | fresh microVM + copy: 0.77 s | 0.07 s | GitHub ubuntu-24.04 runner, KVM | d84d8d8 | `uv run python scripts/bench_snapshot.py --backend firecracker` |
+| fork from snapshot: wall time, Docker | fresh container + copy: 2.74 s | 0.10 s | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/bench_snapshot.py --backend docker` |
+| 4 forks in parallel, keep the one that passes, Firecracker | sequential fresh attempts until one passes (3): 2.02 s | 0.16 s wall | GitHub ubuntu-24.04 runner, KVM | d84d8d8 | `uv run python scripts/parallel_forks.py --backend firecracker` |
+| 4 forks in parallel, keep the one that passes, Docker | sequential fresh attempts until one passes (3): 20.01 s | 0.28 s wall | GitHub ubuntu-24.04 runner | d84d8d8 | `uv run python scripts/parallel_forks.py --backend docker` |
+| snapshot and fork, Docker Desktop on a Windows laptop | fresh container + copy: 416.74 s | snapshot 25.13 s, 8.4 MB; fork 32.98 s | Windows 11, 14 CPUs, Docker Desktop 28.1.1 (WSL2) | 986fc34 | `uv run python scripts/bench_snapshot.py --backend docker` |
+| 4 forks in parallel, Docker Desktop on a Windows laptop | 3 sequential fresh attempts: 1310.10 s | 19.95 s wall | Windows 11, 14 CPUs, Docker Desktop 28.1.1 (WSL2) | 422235b | `uv run python scripts/parallel_forks.py --backend docker` |
 
-Each command writes its raw numbers to `results/` with the hardware, software versions and commit it ran on.
+Raw numbers, with hardware, software versions and the commit, are in `results/<backend>/`. The failing-run suite is `scripts/failing_runs.py`: 20 scripted runs that edit files, change a SQLite database and call a local HTTP service standing in for GitHub, then fail. The 6 runs that are not fully reverted each contain one action the journal marks irreversible: a POST, PUT or DELETE to the remote service (4 runs), `ALTER TABLE` (1), or an insert into a `WITHOUT ROWID` table (1); the local files and database are restored in all of those but the last.
+
+Where it loses: a Firecracker snapshot is a full memory file plus a copy of the root disk, so it costs 1 GB and about 3 s against Docker's 8 MB image layer in 60 ms; the fork itself is then as fast as Docker's. Docker Desktop on Windows is dominated by `docker exec` latency of 2 s and more per call, with stalls of minutes, which is why the laptop rows are an order of magnitude slower than the runner rows and the failing-run suite did not complete there.
 
 ## Design
 

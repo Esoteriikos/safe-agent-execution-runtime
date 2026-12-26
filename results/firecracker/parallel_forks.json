@@ -1,0 +1,70 @@
+{
+  "command": "uv run python scripts/parallel_forks.py --backend firecracker --forks 4",
+  "environment": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "d84d8d8",
+    "backend": "firecracker",
+    "timestamp": "2026-12-26T09:35:55+00:00",
+    "firecracker": [
+      "Firecracker v1.10.1"
+    ],
+    "kernel": "/home/runner/work/safe-agent-execution-runtime/safe-agent-execution-runtime/images/vmlinux"
+  },
+  "candidates": [
+    41,
+    7,
+    42,
+    13
+  ],
+  "parallel": {
+    "wall_s": 0.16049947199999792,
+    "attempts": [
+      {
+        "candidate": 41,
+        "passed": false,
+        "s": 0.15525303399999757
+      },
+      {
+        "candidate": 7,
+        "passed": false,
+        "s": 0.1422993619999886
+      },
+      {
+        "candidate": 42,
+        "passed": true,
+        "s": 0.15947150099998453
+      },
+      {
+        "candidate": 13,
+        "passed": false,
+        "s": 0.15716193500000486
+      }
+    ],
+    "kept": [
+      42
+    ]
+  },
+  "sequential_fresh": {
+    "wall_s": 2.023353412000006,
+    "attempts": [
+      {
+        "candidate": 41,
+        "passed": false,
+        "s": 0.5853931530000125
+      },
+      {
+        "candidate": 7,
+        "passed": false,
+        "s": 0.7199240189999898
+      },
+      {
+        "candidate": 42,
+        "passed": true,
+        "s": 0.7180324349999978
+      }
+    ]
+  }
+}

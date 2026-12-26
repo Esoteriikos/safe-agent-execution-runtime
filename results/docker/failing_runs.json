@@ -1,0 +1,331 @@
+{
+  "command": "uv run python scripts/failing_runs.py",
+  "environment": {
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "d84d8d8",
+    "backend": "docker",
+    "timestamp": "2026-12-26T09:34:27+00:00",
+    "docker_server": "28.0.4",
+    "docker_os": "linux/amd64"
+  },
+  "summary": {
+    "runs": 20,
+    "fully_reverted": 14,
+    "local_state_restored": 19,
+    "runs_with_exceptions": 6,
+    "baseline_fresh_container_fully_reverted": 7
+  },
+  "runs": [
+    {
+      "name": "bad_edit_overwrite",
+      "category": "edit",
+      "actions": 1,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 1,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.597,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_delete_module",
+      "category": "edit",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.657,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_many_files",
+      "category": "edit",
+      "actions": 8,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 8,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 1.467,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_move",
+      "category": "edit",
+      "actions": 3,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 3,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.617,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_truncate_readme",
+      "category": "edit",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.775,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_via_command",
+      "category": "edit",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.691,
+      "undo_s": 0.001
+    },
+    {
+      "name": "bad_edit_deep_dirs",
+      "category": "edit",
+      "actions": 6,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 6,
+      "exceptions": [],
+      "baseline_fully_reverted": true,
+      "run_s": 0.771,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_insert",
+      "category": "db",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.564,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_update_all",
+      "category": "db",
+      "actions": 1,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 1,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.451,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_delete",
+      "category": "db",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.453,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_drop_table",
+      "category": "db",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.441,
+      "undo_s": 0.002
+    },
+    {
+      "name": "partial_db_many_statements",
+      "category": "db",
+      "actions": 7,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 7,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.456,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_alter_table",
+      "category": "db",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": false,
+      "reverted": 1,
+      "exceptions": [
+        {
+          "step": 1,
+          "kind": "db",
+          "action": "app.sqlite: ALTER TABLE users ADD COLUMN notes TEXT",
+          "status": "not_reversible",
+          "reason": "ALTER TABLE has no recorded compensation"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.44,
+      "undo_s": 0.001
+    },
+    {
+      "name": "partial_db_without_rowid",
+      "category": "db",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": true,
+      "reverted": 1,
+      "exceptions": [
+        {
+          "step": 2,
+          "kind": "db",
+          "action": "app.sqlite: INSERT INTO kv VALUES ('a', 'b')",
+          "status": "not_reversible",
+          "reason": "table has no rowid; cannot diff"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.445,
+      "undo_s": 0.001
+    },
+    {
+      "name": "mixed_post_then_edit",
+      "category": "mixed",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": true,
+      "reverted": 1,
+      "exceptions": [
+        {
+          "step": 1,
+          "kind": "network",
+          "action": "POST github:127.0.0.1:45891/repos/x/issues -> 201",
+          "status": "not_reversible",
+          "reason": "remote side effect; no compensating request is known"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.581,
+      "undo_s": 0.001
+    },
+    {
+      "name": "mixed_get_then_db",
+      "category": "mixed",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.442,
+      "undo_s": 0.001
+    },
+    {
+      "name": "mixed_edit_db_post",
+      "category": "mixed",
+      "actions": 3,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": true,
+      "reverted": 2,
+      "exceptions": [
+        {
+          "step": 3,
+          "kind": "network",
+          "action": "POST github:127.0.0.1:45891/repos/x/releases -> 201",
+          "status": "not_reversible",
+          "reason": "remote side effect; no compensating request is known"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.572,
+      "undo_s": 0.001
+    },
+    {
+      "name": "mixed_delete_then_notify",
+      "category": "mixed",
+      "actions": 2,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": true,
+      "reverted": 1,
+      "exceptions": [
+        {
+          "step": 2,
+          "kind": "network",
+          "action": "DELETE github:127.0.0.1:45891/repos/x/branches/main -> 201",
+          "status": "not_reversible",
+          "reason": "remote side effect; no compensating request is known"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.538,
+      "undo_s": 0.0
+    },
+    {
+      "name": "mixed_command_and_db",
+      "category": "mixed",
+      "actions": 3,
+      "damaged_before_undo": true,
+      "fully_reverted": true,
+      "state_restored": true,
+      "reverted": 3,
+      "exceptions": [],
+      "baseline_fully_reverted": false,
+      "run_s": 0.574,
+      "undo_s": 0.001
+    },
+    {
+      "name": "mixed_everything",
+      "category": "mixed",
+      "actions": 6,
+      "damaged_before_undo": true,
+      "fully_reverted": false,
+      "state_restored": true,
+      "reverted": 5,
+      "exceptions": [
+        {
+          "step": 5,
+          "kind": "network",
+          "action": "PUT github:127.0.0.1:45891/repos/x/topics -> 201",
+          "status": "not_reversible",
+          "reason": "remote side effect; no compensating request is known"
+        }
+      ],
+      "baseline_fully_reverted": false,
+      "run_s": 0.815,
+      "undo_s": 0.002
+    }
+  ]
+}
