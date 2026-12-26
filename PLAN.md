@@ -22,14 +22,21 @@ From the roadmap in `Github_Updates/github-roadmap.md`. Standards in `Github_Upd
 
 ## Status
 
-Level 1 reached on 2026-12-26. Level 2 in progress.
+Level 2. Levels 1 and 2 are met by real runs on GitHub-hosted KVM runners (Firecracker) and Docker; level 3 is in progress.
 
-- Backends: `firecracker` (microVM, primary) and `docker`. The Firecracker backend is written against the Firecracker API (boot, pause, full snapshot, snapshot load for forks, vsock guest agent) and its contract test is marked `kvm`; the development machine is Windows 11 without KVM, so that test has not run yet. The docker backend passes the same contract test on Docker Desktop (WSL2).
+Runs still open:
+
+- Failing-run suite on Docker Desktop (Windows laptop): `docker exec` stalls for minutes at a time; two attempts did not finish. The suite's numbers come from the runner. Command: `SAFERUN_RESULTS_DIR=docker-windows uv run python scripts/failing_runs.py --backend docker`.
+- Firecracker on a bare-metal KVM host (no nested virtualization): same commands as the `measure` workflow, see `docs/gpu-runbook.md`; the runner numbers stand until then.
+
+What is built:
+
+- Backends: `firecracker` (microVM, primary) and `docker`. The Firecracker backend boots, pauses, takes full snapshots, loads them as forks over the Firecracker API and talks to a guest agent over vsock; its contract test and the three measurement scripts pass on `ubuntu-24.04` runners, which expose `/dev/kvm`.
 - Journal, undo, secret broker, agent loop and CLI are backend-independent and tested with a local subprocess double under `tests/support/`.
 - Undo property tests: random sequences of up to 12 file and database actions, undone whole or step by step in reverse; workspace and database equal the starting state in every example (65 examples per run).
 - The leak test runs code inside a sandbox that calls the broker and prints its whole environment; the token appears in no stdout, environment, file, journal row or content blob.
-- `saferun demo --backend docker --image python:3.12-alpine` runs end to end here: 5 actions, 5 reverted, 0 exceptions.
-- Review web app and level 3 items are not started.
+- Measurements: 20 scripted failing runs, snapshot and fork timings, parallel forks, both backends, in `results/` and the README.
+- Level 3 (fresh identity for forks, preview before apply, keep the best of several forks) and level 4 are not merged yet.
 
 ## Decisions
 
@@ -41,4 +48,6 @@ Level 1 reached on 2026-12-26. Level 2 in progress.
 - **Secrets go through a broker with named services**, not into the sandbox environment. Code inside the sandbox reaches the broker over HTTP (`SAFERUN_BROKER_URL`) and gets responses with the token removed.
 - **Staged runs operate on a copy** of the directory and the database; `apply` replays the recorded statements on the real database. Undo after apply uses compensations recorded on the copy, which is only exact if nothing else wrote to the real database in between. That is the hard problem showing through and is left visible rather than hidden.
 - **Undoing one step refuses conflicts** rather than merging: if a later step touched the same path, the report says which step to undo first.
+- **Measurements run on GitHub-hosted runners, not only on this laptop.** The standard asks for a Linux host with KVM; GitHub's `ubuntu-24.04` x86_64 runners expose `/dev/kvm` through nested virtualization, so the `measure` workflow installs Firecracker, builds the guest images and runs every measurement on both backends on one machine. Docker Desktop on the Windows laptop stalls on `docker exec` for minutes, so its numbers are kept apart under `results/docker-windows/`.
+- **A Firecracker snapshot copies the whole root disk and memory file.** Simple and correct, and the cost shows in the results: 1 GB and about 3 s per snapshot. A copy-on-write disk (a read-only root plus a workspace drive) and diff snapshots of memory are the known fix and are not built.
 - **What PLAN.md got wrong:** level 1 asked for "journal of file, network and database actions" and level 2 for undo and the broker; in practice undo and the broker were needed to test the journal at all, so both landed with level 1. "Time and memory per fork" is measured as time and disk; memory per fork is the snapshot memory file, which is shared.

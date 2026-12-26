@@ -1,0 +1,62 @@
+{
+  "command": "uv run python scripts/bench_snapshot.py --backend firecracker --repeat 5 --mib 8",
+  "environment": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "d84d8d8",
+    "backend": "firecracker",
+    "timestamp": "2026-12-26T09:35:50+00:00",
+    "firecracker": [
+      "Firecracker v1.10.1"
+    ],
+    "kernel": "/home/runner/work/safe-agent-execution-runtime/safe-agent-execution-runtime/images/vmlinux"
+  },
+  "workspace": {
+    "files": 82,
+    "mib": 8
+  },
+  "repeat": 5,
+  "baseline_fresh_sandbox_s": {
+    "median": 0.7703054510000129,
+    "all": [
+      0.6683174130000111,
+      0.7703054510000129,
+      0.7707217779999951,
+      0.7703552370000182,
+      0.6745620380000048
+    ]
+  },
+  "snapshot_s": {
+    "median": 2.984900554999996,
+    "all": [
+      3.4041814839999915,
+      3.2349579920000053,
+      2.7136526299999844,
+      2.984900554999996,
+      2.7558623520000083
+    ]
+  },
+  "snapshot_disk_bytes": {
+    "median": 1073758949,
+    "all": [
+      1073758949,
+      1073758949,
+      1073758949,
+      1073758949,
+      1073758949
+    ]
+  },
+  "fork_s": {
+    "median": 0.06717743499999074,
+    "all": [
+      0.06994673200000534,
+      0.0662517479999849,
+      0.06653898600001185,
+      0.06717743499999074,
+      0.06974176699998225
+    ]
+  },
+  "base_start_s": 0.5313281709999842
+}
