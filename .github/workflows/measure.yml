@@ -63,6 +63,17 @@ jobs:
         run: uv run python scripts/fork_identity.py --backend firecracker
       - name: Journal load test on Firecracker
         run: uv run python scripts/load_journal.py --backend firecracker
+      - name: Chromium for the review screenshot
+        run: |
+          uv sync --frozen --group ui-test
+          uv run playwright install --with-deps chromium
+      - name: Review screenshot from a Firecracker run
+        run: uv run python scripts/review_screenshot.py --backend firecracker --out docs/review.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-screenshot
+          path: docs/review.png
       - name: Firecracker logs on failure
         if: failure()
         run: find "$SAFERUN_FC_STATE" -name firecracker.log -exec sh -c 'echo "== $1"; tail -n 50 "$1"' _ {} \; 2>/dev/null || true

@@ -1,4 +1,4 @@
-from .db import Journal, RunRecord
+from .db import Journal, RunRecord, StepRecord
 from .models import Action, DbAction, Entry, FileAction, NetworkAction
 from .store import ContentStore
 
@@ -11,4 +11,5 @@ __all__ = [
     "Journal",
     "NetworkAction",
     "RunRecord",
+    "StepRecord",
 ]

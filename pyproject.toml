@@ -16,6 +16,9 @@ dev = [
     "hypothesis>=6.120",
     "ruff>=0.8",
 ]
+ui-test = [
+    "playwright>=1.49",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -41,4 +44,5 @@ addopts = "-q"
 markers = [
     "docker: needs a running Docker daemon",
     "kvm: needs firecracker, /dev/kvm, a kernel and a rootfs image",
+    "browser: drives the review app in Chromium through Playwright",
 ]
