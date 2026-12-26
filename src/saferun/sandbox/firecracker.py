@@ -255,6 +255,10 @@ class FirecrackerSandbox(Sandbox):
             self._kill()
             raise SandboxError(f"{exc}\n{self._log_tail()}") from exc
         self.started = True
+        if self.config.fresh_identity:
+            # The base VM gets a machine id and hostname of its own; a fork
+            # restored from its snapshot inherits them until it is refreshed.
+            self.refresh_identity()
 
     def _start_from_snapshot(self, snapshot_dir: Path) -> None:
         self._spawn()

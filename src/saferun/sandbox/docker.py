@@ -178,7 +178,7 @@ class DockerSandbox(Sandbox):
     def probe(self) -> dict[str, Any]:
         self._check_running()
         script = (
-            "hostname; cat /etc/machine-id 2>/dev/null; echo; "
+            "hostname; cat /etc/machine-id 2>/dev/null | head -c 32; echo; "
             "cat /proc/sys/kernel/random/boot_id; "
             "head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n'; echo; "
             "cat /proc/sys/kernel/random/uuid; date +%s"

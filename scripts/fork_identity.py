@@ -20,7 +20,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import environment, write_result  # noqa: E402
-
 from saferun.sandbox import SandboxConfig, compare_forks, create_sandbox, sandbox_from_snapshot  # noqa: E402
 
 
