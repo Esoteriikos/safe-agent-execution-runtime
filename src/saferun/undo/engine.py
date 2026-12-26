@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from saferun.intercept.database import from_jsonable
 from saferun.journal import DbAction, Entry, FileAction, Journal, NetworkAction
-from saferun.sandbox import Sandbox
+from saferun.workspace import Workspace
 
 DbOpener = Callable[[str], sqlite3.Connection]
 
@@ -56,7 +56,7 @@ class UndoReport:
 
 
 class UndoEngine:
-    def __init__(self, journal: Journal, target: Sandbox, db_opener: DbOpener | None = None):
+    def __init__(self, journal: Journal, target: Workspace, db_opener: DbOpener | None = None):
         self.journal = journal
         self.target = target
         self.db_opener = db_opener
