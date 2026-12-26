@@ -15,6 +15,7 @@ from pathlib import Path
 
 from saferun.intercept import FileTools, JournaledConnection, WorkspaceWatcher
 from saferun.journal import FileAction, Journal
+from saferun.policy import Policy
 from saferun.sandbox import (
     Sandbox,
     SandboxConfig,
@@ -46,6 +47,7 @@ class RunOptions:
     parent_run: str | None = None
     snapshot: SnapshotRef | None = None
     meta: dict[str, object] = field(default_factory=dict)
+    policy: Policy = field(default_factory=Policy)
 
 
 class RunContext:
@@ -59,6 +61,7 @@ class RunContext:
         self.home = Path(home)
         self.config = config
         self.options = options or RunOptions()
+        self.policy = self.options.policy
         self.journal = Journal(self.home)
         self.broker = broker
         self.sandbox: Sandbox | None = None
@@ -128,9 +131,17 @@ class RunContext:
     def step(self, tool: str, summary: str = "") -> int:
         return self.journal.begin_step(self.run_id, tool, summary)
 
+    def deny(self, tool: str, what: str, reason: str) -> str:
+        """Record a refused action as a step of its own and tell the agent why."""
+        self.step(f"denied:{tool}", f"{what[:80]} -- {reason}"[:200])
+        return f"denied: {reason}"
+
     def run_command(self, cmd: str | list[str], timeout_s: float | None = None) -> str:
         assert self.sandbox is not None and self.watcher is not None
         shown = cmd if isinstance(cmd, str) else " ".join(cmd)
+        decision = self.policy.check_command(cmd)
+        if not decision.allowed:
+            return self.deny("run_command", shown, decision.reason)
         step = self.step("run_command", shown[:120])
         res = self.sandbox.exec(cmd, timeout_s=timeout_s)
         changed = self.watcher.record_changes(step)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from saferun.intercept.network import reversibility
 from saferun.runtime import RunContext
 
 
@@ -84,15 +85,32 @@ def dispatch(ctx: RunContext, name: str, args: dict[str, Any]) -> str:
         if name == "db_execute":
             if ctx.db is None:
                 raise ToolError("this run has no database; start it with --db")
-            cur = ctx.db.execute(args["sql"], args.get("params") or [])
+            sql = args["sql"]
+            verdict = ctx.policy.check_irreversible("db_execute", ctx.db.irreversible_reason(sql))
+            if not verdict.allowed:
+                return ctx.deny("db_execute", sql, verdict.reason)
+            cur = ctx.db.execute(sql, args.get("params") or [])
             rows = cur.fetchall() if cur.description else []
             ctx.db.commit()
-            return json.dumps({"rows": rows, "rowcount": cur.rowcount})
+            result = json.dumps({"rows": rows, "rowcount": cur.rowcount})
+            return f"{verdict.warning}\n{result}" if verdict.warning else result
         if name == "send_request":
             if ctx.broker is None:
                 raise ToolError("no secret broker configured")
-            resp = ctx.broker.send(args["service"], args["method"], args["path"], args.get("body"))
-            return json.dumps({"status": resp.status, "body": resp.body[:4000]})
+            service, method = args["service"], str(args["method"]).upper()
+            svc = ctx.broker.services.get(service)
+            host = svc.base_url.split("://", 1)[-1].split("/", 1)[0] if svc else None
+            what = f"{method} {service}:{args['path']}"
+            allowed = ctx.policy.check_service(service, host)
+            if not allowed.allowed:
+                return ctx.deny("send_request", what, allowed.reason)
+            reversible, reason = reversibility(method)
+            verdict = ctx.policy.check_irreversible(what, None if reversible else reason)
+            if not verdict.allowed:
+                return ctx.deny("send_request", what, verdict.reason)
+            resp = ctx.broker.send(service, method, args["path"], args.get("body"))
+            result = json.dumps({"status": resp.status, "body": resp.body[:4000]})
+            return f"{verdict.warning}\n{result}" if verdict.warning else result
         if name == "finish":
             return "finished"
     except ToolError:

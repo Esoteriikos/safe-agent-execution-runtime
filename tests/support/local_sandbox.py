@@ -215,14 +215,17 @@ class LocalSandbox(Sandbox):
         return self.workdir / rel if rel else self.workdir
 
     def read_file(self, path: str) -> bytes:
+        self._check_running()
         return self._host(path).read_bytes()
 
     def write_file(self, path: str, data: bytes) -> None:
+        self._check_running()
         target = self._host(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
 
     def remove(self, path: str) -> None:
+        self._check_running()
         target = self._host(path)
         if target.is_dir():
             target.rmdir()
@@ -230,12 +233,15 @@ class LocalSandbox(Sandbox):
             target.unlink()
 
     def mkdir(self, path: str) -> None:
+        self._check_running()
         self._host(path).mkdir(parents=True, exist_ok=True)
 
     def exists(self, path: str) -> bool:
+        self._check_running()
         return self._host(path).exists()
 
     def list_files(self) -> dict[str, str]:
+        self._check_running()
         out: dict[str, str] = {}
         for p in sorted(self.workdir.rglob("*")):
             if p.is_file():
@@ -243,6 +249,7 @@ class LocalSandbox(Sandbox):
         return out
 
     def list_dirs(self) -> set[str]:
+        self._check_running()
         return {
             p.relative_to(self.workdir).as_posix() for p in self.workdir.rglob("*") if p.is_dir()
         }
