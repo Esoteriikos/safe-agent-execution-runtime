@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 import urllib.error
 import urllib.request
 
@@ -248,14 +249,29 @@ def test_forks_side_by_side_with_the_kept_one(tmp_path):
         db_path=db,
         parent_run=r.run_id,
         parallel=False,
+        check=[
+            sys.executable,
+            "-c",
+            "import sys; sys.exit(0 if open('src/app.py').read() == 'a\\n' else 1)",
+        ],
     )
     status, parent_page, _ = app.handle("GET", f"/run/{r.run_id}")
     assert f"forks of {r.run_id}" in parent_page
+    # the check's verdict and the wall time of every fork are in the table
+    assert parent_page.count("<td class=''>passed</td>") == 1
+    assert parent_page.count("<td class=''>failed</td>") == 2
+    assert "<th>wall time</th>" in parent_page
+    # the snapshot taken at close is timed apart from the agent's last step
+    parent_rec = Journal(home).get_run(r.run_id)
+    assert parent_rec.meta["snapshot_s"] >= 0
+    assert "snapshot at close" in parent_page
+    last = Journal(home).step_records(r.run_id)[-1]
+    assert last.tool == "finish" and last.duration_s is not None and last.duration_s < 2
     for o in forked.outcomes:
         assert f"<a href='/run/{o.run_id}'>" in parent_page
     assert parent_page.count("<span class='kept'>kept</span>") == 1
     # the two losers show "discarded" as result and as status
     assert parent_page.count("<td class=''>discarded</td>") == 4
-    assert "<th>candidate</th>" in parent_page and "<th>took</th>" in parent_page
+    assert "<th>candidate</th>" in parent_page
     status, child_page, _ = app.handle("GET", f"/run/{forked.winner.run_id}")
     assert "with its siblings" in child_page and "(this run)" in child_page

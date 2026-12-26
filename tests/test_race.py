@@ -9,11 +9,11 @@ import sys
 import pytest
 
 from saferun import sandbox as sandbox_pkg
-from saferun.agent import ScriptedProvider
+from saferun.agent import AgentLoop, ScriptedProvider
 from saferun.cli import main
 from saferun.journal import Journal
 from saferun.race import Candidate, race
-from saferun.runtime import apply_run
+from saferun.runtime import RunContext, RunOptions, apply_run
 from saferun.sandbox import SandboxConfig
 from support.local_sandbox import LocalSandbox
 
@@ -95,6 +95,39 @@ def test_best_candidate_is_kept_and_losers_leave_nothing(tmp_path, project, para
     assert (src / "answer.txt").read_text() == "42\n"
     assert sqlite3.connect(db).execute("SELECT who FROM attempts").fetchall() == [("42",)]
     assert "kept" in result.text() and "discarded" in result.text()
+
+
+def test_a_fork_that_writes_what_the_snapshot_holds_records_nothing(tmp_path, project):
+    """The journal records content changes, not write calls: a candidate that writes
+    the very bytes the parent left behind has no action to show, and that is right."""
+    src, db = project
+    home = tmp_path / "home"
+    parent = RunContext(
+        home,
+        SandboxConfig(backend="local"),
+        RunOptions(task="parent", source_dir=src, db_path=db, staged=True),
+    ).open()
+    r = AgentLoop(parent, ScriptedProvider(steps("42"))).run("parent")
+    parent.close(r.status)
+    snap = Journal(home).get_run(r.run_id).snapshot
+    result = race(
+        home,
+        SandboxConfig(backend="local"),
+        [scripted("same", steps("42")), scripted("other", steps("43"))],
+        "task",
+        snapshot=snap,
+        source_dir=src,
+        db_path=db,
+        parent_run=r.run_id,
+        parallel=False,
+    )
+    journal = Journal(home)
+    by_name = {o.name: o for o in result.outcomes}
+    same = [e.action.kind for e in journal.entries(by_name["same"].run_id)]
+    other = [e.action.kind for e in journal.entries(by_name["other"].run_id)]
+    assert same == ["db"]  # the insert is new; the identical file write is not a change
+    assert other == ["file", "db"]
+    assert by_name["same"].actions == 1 and by_name["other"].actions == 2
 
 
 def test_no_winner_when_nothing_passes(tmp_path, project):

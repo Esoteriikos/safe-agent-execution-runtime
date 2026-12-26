@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -164,15 +165,18 @@ class RunContext:
             self.db.commit()
             self.db.close()
             self.db = None
+        # The agent's last step ends here; the snapshot that follows is timed on its own.
+        self.journal.finish_steps(self.run_id)
         try:
             if self.sandbox.started:
+                t0 = time.perf_counter()
                 snap = self.sandbox.snapshot()
                 self.journal.set_snapshot(self.run_id, snap)
+                self.journal.update_meta(self.run_id, snapshot_s=time.perf_counter() - t0)
             if self.options.source_dir is not None and not self.options.staged:
                 self.apply_to_host()
         finally:
             self.sandbox.destroy()
-            self.journal.finish_steps(self.run_id)
             self.journal.set_status(self.run_id, status)
 
     # ----- applying and undoing -------------------------------------
