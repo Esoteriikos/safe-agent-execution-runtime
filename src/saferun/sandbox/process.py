@@ -28,18 +28,39 @@ from .base import (
 
 # Variables the subprocess is allowed to inherit from the host. Everything
 # else is dropped so host secrets never reach commands in the sandbox.
-_INHERIT = ("PATH", "SYSTEMROOT", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ")
+_INHERIT = (
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    # Windows needs these to locate system DLLs and expand registry paths.
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "PROGRAMDATA",
+    "ALLUSERSPROFILE",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "COMMONPROGRAMFILES",
+)
 
 
-def restricted_env(workdir: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+def restricted_env(
+    workdir: Path, extra: dict[str, str] | None = None, home: Path | None = None
+) -> dict[str, str]:
+    """An allowlisted environment. HOME and temp dirs point at a scratch dir
+    outside the workspace so interpreters do not litter it with caches."""
+    scratch = str(home or workdir)
     env: dict[str, str] = {}
     for key in _INHERIT:
         value = os.environ.get(key)
         if value is not None:
             env[key] = value
-    env["HOME"] = str(workdir)
-    env["USERPROFILE"] = str(workdir)
-    env["TMPDIR"] = env["TEMP"] = env["TMP"] = str(workdir)
+    env["HOME"] = env["USERPROFILE"] = scratch
+    env["APPDATA"] = env["LOCALAPPDATA"] = scratch
+    env["TMPDIR"] = env["TEMP"] = env["TMP"] = scratch
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["SAFERUN_SANDBOX"] = "process"
     if extra:
@@ -61,6 +82,7 @@ class ProcessSandbox(Sandbox):
         self._root = root
         self._workdir = workdir
         self._owned_tmp: str | None = None
+        self._home: Path | None = None
         self._snapshots: list[Path] = []
 
     @property
@@ -73,12 +95,14 @@ class ProcessSandbox(Sandbox):
     def start(self) -> None:
         if self.started:
             return
+        base = str(self._root) if self._root else None
+        if base:
+            Path(base).mkdir(parents=True, exist_ok=True)
+        self._owned_tmp = tempfile.mkdtemp(prefix=f"saferun-{self.id}-", dir=base)
+        self._home = Path(self._owned_tmp) / "home"
+        self._home.mkdir()
         if self._workdir is None:
-            base = str(self._root) if self._root else None
-            if base:
-                Path(base).mkdir(parents=True, exist_ok=True)
-            self._owned_tmp = tempfile.mkdtemp(prefix=f"saferun-{self.id}-", dir=base)
-            self._workdir = Path(self._owned_tmp)
+            self._workdir = Path(self._owned_tmp) / "work"
         self._workdir.mkdir(parents=True, exist_ok=True)
         self.started = True
 
@@ -93,7 +117,7 @@ class ProcessSandbox(Sandbox):
             proc = subprocess.run(
                 argv,
                 cwd=self.workdir,
-                env=restricted_env(self.workdir, self.config.env),
+                env=restricted_env(self.workdir, self.config.env, self._home),
                 capture_output=True,
                 timeout=timeout_s or self.config.timeout_s,
                 check=False,
