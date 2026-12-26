@@ -1,21 +1,22 @@
-name: kvm
+name: measure
 
-# Runs the Firecracker backend on a GitHub-hosted Linux runner, which exposes
-# /dev/kvm through nested virtualization, and takes the level 2 measurements
-# on it. Results are uploaded as a workflow artifact.
+# Takes the measurements on GitHub-hosted Linux runners, one job per backend,
+# so both backends are timed on the same hardware. The Firecracker job works
+# because these runners expose /dev/kvm through nested virtualization.
+# Results are uploaded as workflow artifacts and committed under results/.
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/kvm.yml"
+      - ".github/workflows/measure.yml"
       - "scripts/**"
       - "src/saferun/sandbox/**"
       - "src/saferun/guest/**"
   pull_request:
     paths:
-      - ".github/workflows/kvm.yml"
+      - ".github/workflows/measure.yml"
       - "scripts/**"
       - "src/saferun/sandbox/**"
       - "src/saferun/guest/**"
@@ -64,5 +65,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: firecracker-results
+          name: results-firecracker
           path: results/firecracker/
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}'
+      - name: Docker contract test
+        run: uv run pytest -q -m docker -rs
+      - name: Failing-run suite on Docker
+        run: uv run python scripts/failing_runs.py --backend docker
+      - name: Snapshot and fork timings on Docker
+        run: uv run python scripts/bench_snapshot.py --backend docker
+      - name: Parallel forks on Docker
+        run: uv run python scripts/parallel_forks.py --backend docker
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-docker
+          path: results/docker/

@@ -46,9 +46,10 @@ def environment(backend: str) -> dict[str, Any]:
 
 
 def write_result(name: str, payload: dict[str, Any]) -> Path:
-    """Write results/<backend>/<name>.json; the backend comes from the environment record."""
+    """Write results/<backend>/<name>.json. SAFERUN_RESULTS_DIR picks another
+    folder name, e.g. docker-windows for a Docker Desktop run on this laptop."""
     backend = str(payload.get("environment", {}).get("backend", "unknown"))
-    folder = RESULTS / backend
+    folder = RESULTS / os.environ.get("SAFERUN_RESULTS_DIR", backend)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{name}.json"
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
