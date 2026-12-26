@@ -23,3 +23,5 @@ Thumbs.db
 .saferun/
 
 /.worktrees/
+
+/PLAN.md
