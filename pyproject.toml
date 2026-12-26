@@ -35,4 +35,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "W"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-markers = ["docker: needs a running Docker daemon"]
+markers = [
+    "docker: needs a running Docker daemon",
+    "kvm: needs firecracker, /dev/kvm, a kernel and a rootfs image",
+]

@@ -8,6 +8,7 @@ same on every backend.
 from __future__ import annotations
 
 import hashlib
+import os
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -39,13 +40,29 @@ class SnapshotRef:
     sandbox_id: str
 
 
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
 @dataclass
 class SandboxConfig:
     backend: str = "firecracker"
-    image: str = "alpine:3.20"
-    network: str = "none"
     timeout_s: float = 120.0
     env: dict[str, str] = field(default_factory=dict)
+    # docker
+    image: str = "alpine:3.20"
+    network: str = "none"
+    # firecracker
+    firecracker_bin: str = field(default_factory=lambda: _env("SAFERUN_FC_BIN", "firecracker"))
+    kernel: str = field(default_factory=lambda: _env("SAFERUN_FC_KERNEL", "vmlinux"))
+    rootfs: str = field(default_factory=lambda: _env("SAFERUN_FC_ROOTFS", "rootfs.ext4"))
+    state_dir: str = field(
+        default_factory=lambda: _env("SAFERUN_FC_STATE", "~/.saferun/firecracker")
+    )
+    vcpus: int = 1
+    mem_mib: int = 512
+    boot_args: str = "console=ttyS0 reboot=k panic=1 pci=off init=/opt/saferun/init"
+    boot_timeout_s: float = 60.0
 
 
 def new_id(prefix: str = "sb") -> str:
