@@ -1,0 +1,204 @@
+"""Process backend: a subprocess in a temporary directory with a restricted environment.
+
+This backend isolates nothing but the working directory and the environment.
+It exists so the journal, undo engine and agent loop can be tested quickly on
+any machine. It is not a security boundary.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from .base import (
+    ExecResult,
+    Sandbox,
+    SandboxConfig,
+    SandboxError,
+    SnapshotRef,
+    new_id,
+    normalize_path,
+    sha256_bytes,
+)
+
+# Variables the subprocess is allowed to inherit from the host. Everything
+# else is dropped so host secrets never reach commands in the sandbox.
+_INHERIT = ("PATH", "SYSTEMROOT", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ")
+
+
+def restricted_env(workdir: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+    env: dict[str, str] = {}
+    for key in _INHERIT:
+        value = os.environ.get(key)
+        if value is not None:
+            env[key] = value
+    env["HOME"] = str(workdir)
+    env["USERPROFILE"] = str(workdir)
+    env["TMPDIR"] = env["TEMP"] = env["TMP"] = str(workdir)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["SAFERUN_SANDBOX"] = "process"
+    if extra:
+        env.update(extra)
+    return env
+
+
+class ProcessSandbox(Sandbox):
+    name = "process"
+
+    def __init__(
+        self,
+        config: SandboxConfig | None = None,
+        sandbox_id: str | None = None,
+        root: Path | None = None,
+        workdir: Path | None = None,
+    ) -> None:
+        super().__init__(config, sandbox_id)
+        self._root = root
+        self._workdir = workdir
+        self._owned_tmp: str | None = None
+        self._snapshots: list[Path] = []
+
+    @property
+    def workdir(self) -> Path:
+        if self._workdir is None:
+            raise SandboxError("sandbox has no workdir yet; call start()")
+        return self._workdir
+
+    # ----- lifecycle ---------------------------------------------------
+    def start(self) -> None:
+        if self.started:
+            return
+        if self._workdir is None:
+            base = str(self._root) if self._root else None
+            if base:
+                Path(base).mkdir(parents=True, exist_ok=True)
+            self._owned_tmp = tempfile.mkdtemp(prefix=f"saferun-{self.id}-", dir=base)
+            self._workdir = Path(self._owned_tmp)
+        self._workdir.mkdir(parents=True, exist_ok=True)
+        self.started = True
+
+    def exec(self, cmd: str | list[str], timeout_s: float | None = None) -> ExecResult:
+        self._check_running()
+        if isinstance(cmd, str):
+            argv = ["cmd", "/c", cmd] if sys.platform == "win32" else ["/bin/sh", "-c", cmd]
+        else:
+            argv = list(cmd)
+        started = time.perf_counter()
+        try:
+            proc = subprocess.run(
+                argv,
+                cwd=self.workdir,
+                env=restricted_env(self.workdir, self.config.env),
+                capture_output=True,
+                timeout=timeout_s or self.config.timeout_s,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            return ExecResult(
+                exit_code=124,
+                stdout=(exc.stdout or b"").decode("utf-8", "replace"),
+                stderr=f"timed out after {timeout_s or self.config.timeout_s}s",
+                duration_s=time.perf_counter() - started,
+            )
+        except FileNotFoundError as exc:
+            return ExecResult(127, "", str(exc), time.perf_counter() - started)
+        return ExecResult(
+            exit_code=proc.returncode,
+            stdout=proc.stdout.decode("utf-8", "replace"),
+            stderr=proc.stderr.decode("utf-8", "replace"),
+            duration_s=time.perf_counter() - started,
+        )
+
+    def pause(self) -> None:
+        # No long-lived process exists to suspend; pausing only refuses new work.
+        self.paused = True
+
+    def resume(self) -> None:
+        self.paused = False
+
+    def snapshot(self) -> SnapshotRef:
+        if not self.started:
+            raise SandboxError("cannot snapshot a sandbox that is not started")
+        base = str(self._root) if self._root else None
+        target = Path(tempfile.mkdtemp(prefix=f"saferun-snap-{self.id}-", dir=base))
+        shutil.rmtree(target)
+        shutil.copytree(self.workdir, target, symlinks=True)
+        self._snapshots.append(target)
+        return SnapshotRef(backend=self.name, ref=str(target), sandbox_id=self.id)
+
+    def fork(self, snapshot: SnapshotRef | None = None) -> ProcessSandbox:
+        if snapshot is None:
+            snapshot = self.snapshot()
+        return ProcessSandbox.from_snapshot(snapshot, config=self.config, root=self._root)
+
+    @classmethod
+    def from_snapshot(
+        cls,
+        snapshot: SnapshotRef,
+        config: SandboxConfig | None = None,
+        root: Path | None = None,
+    ) -> ProcessSandbox:
+        if snapshot.backend != cls.name:
+            raise SandboxError(f"snapshot is for backend {snapshot.backend}, not {cls.name}")
+        source = Path(snapshot.ref)
+        if not source.is_dir():
+            raise SandboxError(f"snapshot directory missing: {source}")
+        child = cls(config=config, sandbox_id=new_id(), root=root)
+        child.start()
+        shutil.rmtree(child.workdir)
+        shutil.copytree(source, child.workdir, symlinks=True)
+        return child
+
+    def destroy(self) -> None:
+        self.started = False
+        if self._owned_tmp and Path(self._owned_tmp).exists():
+            shutil.rmtree(self._owned_tmp, ignore_errors=True)
+        self._owned_tmp = None
+
+    def remove_snapshots(self) -> None:
+        for snap in self._snapshots:
+            shutil.rmtree(snap, ignore_errors=True)
+        self._snapshots.clear()
+
+    # ----- workspace files -------------------------------------------
+    def _host(self, path: str) -> Path:
+        rel = normalize_path(path)
+        return self.workdir / rel if rel else self.workdir
+
+    def read_file(self, path: str) -> bytes:
+        return self._host(path).read_bytes()
+
+    def write_file(self, path: str, data: bytes) -> None:
+        target = self._host(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+    def remove(self, path: str) -> None:
+        target = self._host(path)
+        if target.is_dir():
+            target.rmdir()
+        elif target.exists():
+            target.unlink()
+
+    def mkdir(self, path: str) -> None:
+        self._host(path).mkdir(parents=True, exist_ok=True)
+
+    def exists(self, path: str) -> bool:
+        return self._host(path).exists()
+
+    def list_files(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for p in sorted(self.workdir.rglob("*")):
+            if p.is_file():
+                out[p.relative_to(self.workdir).as_posix()] = sha256_bytes(p.read_bytes())
+        return out
+
+    def list_dirs(self) -> set[str]:
+        return {
+            p.relative_to(self.workdir).as_posix() for p in self.workdir.rglob("*") if p.is_dir()
+        }
