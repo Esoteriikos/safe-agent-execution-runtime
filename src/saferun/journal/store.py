@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 from saferun.sandbox.base import sha256_bytes
@@ -23,9 +24,16 @@ class ContentStore:
         target = self._path(digest)
         if not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_suffix(".tmp")
+            # A private temp name: two runs may store the same content at once.
+            tmp = target.with_name(f"{digest}.{uuid.uuid4().hex}.tmp")
             tmp.write_bytes(data)
-            tmp.replace(target)
+            try:
+                tmp.replace(target)
+            except OSError:
+                # another writer won the rename with identical bytes
+                tmp.unlink(missing_ok=True)
+                if not target.exists():
+                    raise
         return digest
 
     def get(self, digest: str) -> bytes:

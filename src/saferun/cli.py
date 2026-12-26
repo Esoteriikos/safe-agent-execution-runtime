@@ -11,11 +11,11 @@ from pathlib import Path
 from saferun import __version__
 from saferun.agent import AgentLoop, OpenAICompatibleProvider, ScriptedProvider, load_script
 from saferun.journal import Journal
-from saferun.report import format_diff, format_journal, replay_db
-from saferun.runtime import RunContext, RunOptions, apply_files, resolve_home, undo_run
+from saferun.race import Candidate, race
+from saferun.report import format_diff, format_journal
+from saferun.runtime import RunContext, RunOptions, apply_run, resolve_home, undo_run
 from saferun.sandbox import BACKENDS, SandboxConfig
 from saferun.secrets import SecretBroker
-from saferun.workspace import HostDir
 
 DEMO_SCRIPT = [
     {
@@ -104,15 +104,72 @@ def cmd_undo(args: argparse.Namespace) -> int:
 def cmd_apply(args: argparse.Namespace) -> int:
     journal = Journal(resolve_home(args.home))
     rec = journal.get_run(args.run)
-    if not rec.source_dir:
-        raise SystemExit("run has no source directory")
-    n = apply_files(journal, rec.id, HostDir(Path(rec.source_dir)))
-    print(f"applied {n} file change(s) to {rec.source_dir}")
-    db_path = rec.meta.get("db_path")
-    if db_path:
-        m = replay_db(journal, rec.id, Path(db_path))
-        print(f"replayed {m} database statement(s) on {db_path}")
-    journal.update_meta(rec.id, applied=True)
+    try:
+        files, statements = apply_run(journal, rec.id)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"applied {files} file change(s) to {rec.source_dir}")
+    if rec.meta.get("db_path"):
+        print(f"replayed {statements} database statement(s) on {rec.meta['db_path']}")
+    return 0
+
+
+def cmd_race(args: argparse.Namespace) -> int:
+    """Run every candidate from the same start, keep the best one staged."""
+    home = resolve_home(args.home)
+    journal = Journal(home)
+    candidates: list[Candidate] = []
+    for path in args.script or []:
+        script_task, steps = load_script(Path(path))
+        candidates.append(
+            Candidate(Path(path).stem, lambda steps=steps: ScriptedProvider(list(steps)))
+        )
+        args.task = args.task or script_task
+    for i in range(args.n if not args.script else 0):
+        candidates.append(
+            Candidate(
+                f"sample-{i + 1}",
+                lambda: OpenAICompatibleProvider(args.api_base, args.model),
+            )
+        )
+    if not candidates:
+        raise SystemExit("give --script FILE (repeatable) or --n K with the openai provider")
+    snapshot = source_dir = db_path = None
+    parent_run = None
+    cfg = _config(args)
+    if args.run:
+        parent = journal.get_run(args.run)
+        if parent.snapshot is None:
+            raise SystemExit(f"run {parent.id} has no snapshot to fork from")
+        snapshot, parent_run = parent.snapshot, parent.id
+        source_dir = Path(parent.source_dir) if parent.source_dir else None
+        db_path = Path(parent.meta["db_path"]) if parent.meta.get("db_path") else None
+        cfg = SandboxConfig(backend=parent.backend)
+    if args.workdir:
+        source_dir = Path(args.workdir).resolve()
+    if args.db:
+        db_path = Path(args.db).resolve()
+    result = race(
+        home,
+        cfg,
+        candidates,
+        args.task or "",
+        snapshot=snapshot,
+        source_dir=source_dir,
+        db_path=db_path,
+        check=args.check,
+        parent_run=parent_run,
+        parallel=not args.sequential,
+        max_steps=args.max_steps,
+    )
+    print(result.text())
+    if result.winner is None:
+        return 1
+    print()
+    print(format_diff(journal, result.winner.run_id))
+    if args.apply:
+        files, statements = apply_run(journal, result.winner.run_id)
+        print(f"\napplied {files} file change(s) and {statements} database statement(s)")
     return 0
 
 
@@ -251,6 +308,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--apply", action="store_true", help="apply the fork's result (default: staged)")
     add_provider(p)
     p.set_defaults(func=cmd_fork)
+    p = sub.add_parser("race", help="run several candidates from one start and keep the best")
+    p.add_argument("task", nargs="?", help="what every candidate should do")
+    p.add_argument("--script", action="append", help="a scripted candidate (repeatable)")
+    p.add_argument("--n", type=int, default=3, help="samples from the model when no --script")
+    p.add_argument("--check", help="command that must exit 0 for a candidate to pass")
+    p.add_argument("--run", help="fork every candidate from this run's snapshot")
+    p.add_argument("--workdir", help="host directory the candidates start from")
+    p.add_argument("--db", help="sqlite database the candidates may change (staged)")
+    p.add_argument("--apply", action="store_true", help="apply the winner right away")
+    p.add_argument("--sequential", action="store_true", help="one candidate at a time")
+    p.add_argument("--api-base", help="OpenAI-compatible base URL ($SAFERUN_API_BASE)")
+    p.add_argument("--model", help="model name ($SAFERUN_MODEL)")
+    p.add_argument("--max-steps", type=int, default=30)
+    add_backend(p)
+    p.set_defaults(func=cmd_race)
     p = sub.add_parser("demo", help="scripted failing run on a throwaway workspace, then undo")
     add_backend(p)
     p.set_defaults(func=cmd_demo)
