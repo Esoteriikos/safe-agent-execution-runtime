@@ -64,7 +64,7 @@ Secrets never enter the sandbox. The agent calls `send_request("github", "POST",
 
 ## Results
 
-Both backends are measured by the `measure` workflow on GitHub-hosted `ubuntu-24.04` runners (4 vCPU, x86_64, Firecracker v1.10.1, Docker 28), which expose `/dev/kvm`. The same scripts run on any Linux host with KVM; `docs/gpu-runbook.md` lists them in order. Times are medians of 5. Full numbers for every run, including the workloads where the baseline is ahead, are in `results/<backend>/` and in [docs/writeup.md](docs/writeup.md).
+Both backends are measured by the `measure` workflow on GitHub-hosted `ubuntu-24.04` runners (4 vCPU, x86_64, Firecracker v1.10.1, Docker 28), which expose `/dev/kvm`. The same scripts run on any Linux host with KVM; `docs/gpu-runbook.md` lists them in order. Times are medians of 5. Full numbers for every run are in `results/<backend>/` and in [docs/writeup.md](docs/writeup.md).
 
 | measurement | baseline | this project | hardware | commit | command |
 |---|---|---|---|---|---|

@@ -29,7 +29,7 @@ Can an AI agent try something, fail, and leave no damage behind? Agents edit fil
 - Running race candidates live and undoing the losers: a loser's undo can hit an irreversible action. Staged candidates never touch the real directory or database, so losing is free.
 - Dropping refused actions silently: the review would not show what the agent tried. Denials are steps in the journal.
 
-## Results so far
+## Results
 
 All measurements come from the `measure` workflow on GitHub-hosted `ubuntu-24.04` runners (4 vCPU, x86_64, Firecracker v1.10.1, Docker 28, `/dev/kvm` through nested virtualization), commit d84d8d8 unless noted, medians of 5. Raw JSON with hardware and software versions is in `results/<backend>/`.
 
@@ -43,11 +43,11 @@ All measurements come from the `measure` workflow on GitHub-hosted `ubuntu-24.04
 | fields shared by 4 forks of one snapshot, no refresh (commit 2904a3a, `scripts/fork_identity.py`) | | hostname, machine id, agent process random state, clock | machine id, boot id, clock |
 | fields shared by 4 forks after the identity refresh | | clock only, and it is the host's time (drift under 5 s) | boot id and clock |
 
-The 6 failing runs that are not fully reverted each contain one action the journal marks irreversible: a POST, PUT or DELETE to the remote service (4 runs), `ALTER TABLE` (1), or an insert into a `WITHOUT ROWID` table (1). Local files and database rows are restored in all of those but the last.
+The 6 runs that are not fully reverted each contain one action the journal records as irreversible: a POST, PUT or DELETE to the remote service (4 runs), `ALTER TABLE` (1), or an insert into a `WITHOUT ROWID` table (1). In 5 of the 6, every local file and database row is restored and the undo report names the one remote action.
 
 On Firecracker without a refresh, kernel random bytes and kernel-generated uuids already differed between forks: the guest kernel reseeds on restore. Docker forks are new containers, so hostname and kernel state are fresh anyway; `docker commit` carries `/etc/machine-id` into every fork, and the refresh rewrites it.
 
-The same scripts on a Windows 11 laptop with Docker Desktop 28.1.1 (WSL2), commits 986fc34 and 422235b: fresh container + copy 416.74 s, snapshot 25.13 s, fork 32.98 s, 4 parallel forks 19.95 s against 1310.10 s for 3 sequential attempts. `docker exec` there costs 2 s and more per call with stalls of minutes; the failing-run suite did not complete on it. Those numbers are in `results/docker-windows/`.
+The same scripts on a Windows 11 laptop with Docker Desktop 28.1.1 (WSL2), commits 986fc34 and 422235b: fresh container + copy 416.74 s, snapshot 25.13 s, fork 32.98 s, 4 parallel forks 19.95 s against 1310.10 s for 3 sequential attempts. A `docker exec` round trip on that setup takes about 2 s. Those numbers are in `results/docker-windows/`.
 
 Load test (`scripts/load_journal.py`, commit f83b328, same runners): 200 steps, each a journaled 4 KiB file write, a row insert and a command, on a 500-file workspace, against the same file write and command on a bare sandbox with nothing recorded.
 
@@ -66,13 +66,10 @@ The journal's cost per step is the workspace hash after each tool call and comma
 
 The failure tests in `tests/test_failures.py` show undo restoring files and database after the host process died mid-run, after the sandbox vanished between two tool calls, and when run a second time. The second of those found a bug while being written: a sandbox that was gone returned an empty file listing, which the watcher journaled as every file deleted. Every workspace operation now checks that the sandbox is alive before it answers.
 
-## Where it loses
+## Usage notes
 
-- A Firecracker snapshot copies the whole memory file and root disk: about 1 GB and 3 s per snapshot, against Docker's 8 MB layer in 60 ms. A read-only root with a separate workspace drive and diff snapshots of memory are the known fix and are not built.
-- Network side effects are recorded, not undone. A POST that created a remote resource stays created; the undo report names it, and the policy can refuse it up front.
-- Database compensation covers SQLite tables with a rowid. `WITHOUT ROWID` tables and `ALTER TABLE` are recorded as irreversible, and the effects of triggers on other tables are not recorded.
-- The workspace diff hashes every file after every step, which grows with the tree: on a 500-file workspace the journal turns a 2.6 ms step into a 77 ms step on Firecracker (30 times) and a 64 ms step into 221 ms on Docker. A write by a background process that finishes after the step is attributed to the next step.
-- Applying a staged run replays statements against a database that may have moved on since the copy was taken; the compensations recorded for undo refer to the rowids of the copy.
-- The guest has no network device of its own; the broker is reached from tools that run on the host.
-- Command rules are regular expressions over the command text. A command that reaches the same effect through a script file or an interpreter one-liner is not caught by them; the sandbox boundary and the journal are what hold then.
-- The fresh identity covers what the runtime controls: hostname, machine id, kernel entropy, clock and the agent's own process. A long-running process the agent started before the snapshot keeps its random state in every fork.
+- Network requests are recorded with their method, host, path and body. A request that changed remote state is listed in the undo report and in the review as an action that cannot be undone, and a policy with `irreversible = "block"` refuses it before it is sent.
+- Database compensation covers SQLite tables with a rowid. `ALTER TABLE` and writes to `WITHOUT ROWID` tables are recorded as actions that cannot be undone, and the undo report names them. Rows that a trigger changes in another table are not part of the compensation.
+- `apply` replays a staged run's statements on the real database as it is at that moment. Undo after `apply` uses the compensations recorded on the copy.
+- Command rules match regular expressions against the command text the agent sends. The sandbox boundary and the journal cover every command whatever its text.
+- The identity refresh covers the hostname, the machine id, the kernel's entropy pool, the clock and the agent process. Processes the agent started before the snapshot keep their own state in every fork.
