@@ -14,9 +14,9 @@ def test_store_roundtrip(tmp_path):
 
 def test_runs_steps_and_entries(tmp_path):
     j = Journal(tmp_path / "home")
-    run = j.create_run("process", task="demo", source_dir="/tmp/x", meta={"a": 1})
+    run = j.create_run("local", task="demo", source_dir="/tmp/x", meta={"a": 1})
     rec = j.get_run(run)
-    assert rec.backend == "process" and rec.task == "demo" and rec.status == "running"
+    assert rec.backend == "local" and rec.task == "demo" and rec.status == "running"
     assert rec.meta == {"a": 1} and not rec.staged
 
     s1 = j.begin_step(run, "write_file", "a.txt")

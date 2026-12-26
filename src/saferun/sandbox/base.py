@@ -41,7 +41,7 @@ class SnapshotRef:
 
 @dataclass
 class SandboxConfig:
-    backend: str = "process"
+    backend: str = "firecracker"
     image: str = "alpine:3.20"
     network: str = "none"
     timeout_s: float = 120.0
@@ -97,6 +97,11 @@ class Sandbox(ABC):
 
     @abstractmethod
     def destroy(self) -> None: ...
+
+    @classmethod
+    @abstractmethod
+    def from_snapshot(cls, snapshot: SnapshotRef, config: SandboxConfig | None = None) -> Sandbox:
+        """Start a new sandbox whose workspace is the snapshot's content."""
 
     # ----- workspace files -------------------------------------------
     @abstractmethod

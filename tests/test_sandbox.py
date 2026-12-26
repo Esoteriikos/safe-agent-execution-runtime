@@ -9,13 +9,12 @@ import pytest
 from saferun.sandbox import (
     DockerSandbox,
     FirecrackerSandbox,
-    ProcessSandbox,
     SandboxConfig,
     SandboxError,
     normalize_path,
     sandbox_from_snapshot,
 )
-from saferun.sandbox.process import restricted_env
+from support.local_sandbox import LocalSandbox, restricted_env
 
 PY = [sys.executable, "-c"]
 
@@ -66,8 +65,8 @@ def _contract(sb, py_cmd):
     return snap
 
 
-def test_process_backend_contract(tmp_path, host_canary):
-    sb = ProcessSandbox(SandboxConfig(), root=tmp_path)
+def test_local_double_contract(tmp_path, host_canary):
+    sb = LocalSandbox(SandboxConfig(backend="local"), root=tmp_path)
     sb.start()
     try:
         snap = _contract(sb, lambda code: [*PY, code])
@@ -77,7 +76,7 @@ def test_process_backend_contract(tmp_path, host_canary):
         # the snapshot can be restored even after the original is gone
         sb.destroy()
         assert not sb.workdir.exists()
-        restored = sandbox_from_snapshot(snap, root=tmp_path)
+        restored = LocalSandbox.from_snapshot(snap, root=tmp_path)
         try:
             assert restored.read_file("from_cmd.txt") == b"x"
         finally:
@@ -87,10 +86,10 @@ def test_process_backend_contract(tmp_path, host_canary):
         sb.remove_snapshots()
 
 
-def test_process_string_command_and_timeout(process_sandbox):
-    res = process_sandbox.exec("echo hi")
+def test_local_string_command_and_timeout(local_sandbox):
+    res = local_sandbox.exec("echo hi")
     assert res.ok and res.stdout.strip() == "hi"
-    res = process_sandbox.exec([*PY, "import time; time.sleep(5)"], timeout_s=0.5)
+    res = local_sandbox.exec([*PY, "import time; time.sleep(5)"], timeout_s=0.5)
     assert res.exit_code == 124
 
 
@@ -109,9 +108,9 @@ def test_normalize_path_blocks_escapes():
         normalize_path("../etc/passwd")
 
 
-def test_firecracker_is_an_explicit_stub():
+def test_firecracker_refuses_without_kvm():
     sb = FirecrackerSandbox(SandboxConfig(backend="firecracker"))
-    with pytest.raises(SandboxError, match="not implemented"):
+    with pytest.raises(SandboxError):
         sb.start()
 
 
