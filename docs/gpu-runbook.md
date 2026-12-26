@@ -19,4 +19,3 @@ Every measurement in the README is produced by the `measure` workflow (`.github/
 
 If `/dev/kvm` is owned by root only: `sudo chmod 666 /dev/kvm` for the session, or add the user to the `kvm` group.
 
-Measurements that still need hardware this project has not had: a bare-metal KVM host, to confirm the runner numbers without nested virtualization. Same commands, steps 6 to 11.
