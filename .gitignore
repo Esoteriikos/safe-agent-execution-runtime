@@ -19,3 +19,5 @@ models/
 *.gguf
 .DS_Store
 Thumbs.db
+
+.saferun/
