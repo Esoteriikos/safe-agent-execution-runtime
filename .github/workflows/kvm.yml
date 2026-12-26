@@ -28,7 +28,7 @@ jobs:
       SAFERUN_FC_BIN: /usr/local/bin/firecracker
       SAFERUN_FC_KERNEL: ${{ github.workspace }}/images/vmlinux
       SAFERUN_FC_ROOTFS: ${{ github.workspace }}/images/rootfs.ext4
-      SAFERUN_FC_STATE: ${{ runner.temp }}/saferun-fc
+      SAFERUN_FC_STATE: /tmp/saferun-fc
     steps:
       - uses: actions/checkout@v4
       - name: Open /dev/kvm to the runner user
