@@ -1,0 +1,93 @@
+name: measure
+
+# Takes the measurements on GitHub-hosted Linux runners, one job per backend,
+# so both backends are timed on the same hardware. The Firecracker job works
+# because these runners expose /dev/kvm through nested virtualization.
+# Results are uploaded as workflow artifacts and committed under results/.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/measure.yml"
+      - "scripts/**"
+      - "src/saferun/sandbox/**"
+      - "src/saferun/guest/**"
+  pull_request:
+    paths:
+      - ".github/workflows/measure.yml"
+      - "scripts/**"
+      - "src/saferun/sandbox/**"
+      - "src/saferun/guest/**"
+
+jobs:
+  firecracker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SAFERUN_FC_BIN: /usr/local/bin/firecracker
+      SAFERUN_FC_KERNEL: ${{ github.workspace }}/images/vmlinux
+      SAFERUN_FC_ROOTFS: ${{ github.workspace }}/images/rootfs.ext4
+      SAFERUN_FC_STATE: /tmp/saferun-fc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open /dev/kvm to the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Install Firecracker
+        run: sudo sh scripts/fetch_firecracker.sh /usr/local/bin
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Build the guest kernel and rootfs
+        run: |
+          mkdir -p images
+          sh scripts/fetch_kernel.sh images/vmlinux
+          sudo sh scripts/build_rootfs.sh images/rootfs.ext4 512
+          sudo chown "$(id -u):$(id -g)" images/rootfs.ext4
+          ls -l images
+      - name: Firecracker contract test
+        run: uv run pytest -q -m kvm -rs tests/test_firecracker.py
+      - name: Failing-run suite on Firecracker
+        run: uv run python scripts/failing_runs.py --backend firecracker
+      - name: Snapshot and fork timings on Firecracker
+        run: uv run python scripts/bench_snapshot.py --backend firecracker
+      - name: Parallel forks on Firecracker
+        run: uv run python scripts/parallel_forks.py --backend firecracker
+      - name: Firecracker logs on failure
+        if: failure()
+        run: find "$SAFERUN_FC_STATE" -name firecracker.log -exec sh -c 'echo "== $1"; tail -n 50 "$1"' _ {} \; 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-firecracker
+          path: results/firecracker/
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}'
+      - name: Docker contract test
+        run: uv run pytest -q -m docker -rs
+      - name: Failing-run suite on Docker
+        run: uv run python scripts/failing_runs.py --backend docker
+      - name: Snapshot and fork timings on Docker
+        run: uv run python scripts/bench_snapshot.py --backend docker
+      - name: Parallel forks on Docker
+        run: uv run python scripts/parallel_forks.py --backend docker
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-docker
+          path: results/docker/

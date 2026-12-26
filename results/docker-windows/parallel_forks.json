@@ -1,0 +1,68 @@
+{
+  "command": "uv run python scripts/parallel_forks.py --backend docker --forks 4",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu_count": 14,
+    "python": "3.13.14",
+    "saferun_commit": "422235b",
+    "backend": "docker",
+    "timestamp": "2026-12-26T09:11:07+00:00",
+    "docker_server": "28.1.1",
+    "docker_os": "linux/amd64"
+  },
+  "candidates": [
+    41,
+    7,
+    42,
+    13
+  ],
+  "parallel": {
+    "wall_s": 19.94889370002784,
+    "attempts": [
+      {
+        "candidate": 41,
+        "passed": false,
+        "s": 19.919754200032912
+      },
+      {
+        "candidate": 7,
+        "passed": false,
+        "s": 19.93478910002159
+      },
+      {
+        "candidate": 42,
+        "passed": true,
+        "s": 19.706876899988856
+      },
+      {
+        "candidate": 13,
+        "passed": false,
+        "s": 19.336673100013286
+      }
+    ],
+    "kept": [
+      42
+    ]
+  },
+  "sequential_fresh": {
+    "wall_s": 1310.1010433999472,
+    "attempts": [
+      {
+        "candidate": 41,
+        "passed": false,
+        "s": 474.43719460000284
+      },
+      {
+        "candidate": 7,
+        "passed": false,
+        "s": 156.1853725000401
+      },
+      {
+        "candidate": 42,
+        "passed": true,
+        "s": 679.4702810000163
+      }
+    ]
+  }
+}
