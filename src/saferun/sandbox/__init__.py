@@ -13,6 +13,7 @@ from .base import (
 )
 from .docker import DockerSandbox, docker_available
 from .firecracker import FirecrackerSandbox
+from .identity import PROBE_FIELDS, Identity, compare_forks, shared_fields
 
 BACKENDS: dict[str, type[Sandbox]] = {
     "firecracker": FirecrackerSandbox,
@@ -39,13 +40,17 @@ __all__ = [
     "DockerSandbox",
     "ExecResult",
     "FirecrackerSandbox",
+    "Identity",
+    "PROBE_FIELDS",
     "Sandbox",
     "SandboxConfig",
     "SandboxError",
     "SnapshotRef",
+    "compare_forks",
     "create_sandbox",
     "docker_available",
     "normalize_path",
     "sandbox_from_snapshot",
     "sha256_bytes",
+    "shared_fields",
 ]

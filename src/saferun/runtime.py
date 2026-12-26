@@ -83,7 +83,18 @@ class RunContext:
             source_dir=str(opts.source_dir) if opts.source_dir else None,
             sandbox_id=self.sandbox.id,
             parent_run=opts.parent_run,
-            meta={**opts.meta, "db_path": str(opts.db_path) if opts.db_path else None},
+            meta={
+                **opts.meta,
+                "db_path": str(opts.db_path) if opts.db_path else None,
+                "identity": (
+                    {
+                        "hostname": self.sandbox.identity.hostname,
+                        "machine_id": self.sandbox.identity.machine_id,
+                    }
+                    if self.sandbox.identity
+                    else None
+                ),
+            },
         )
         if opts.source_dir is not None and opts.snapshot is None:
             copy_tree(HostDir(opts.source_dir), self.sandbox)
@@ -196,6 +207,23 @@ def apply_files(journal: Journal, run_id: str, target: HostDir) -> int:
         if digest is None and target.exists(path):
             target.remove(path)
     return count
+
+
+def apply_run(journal: Journal, run_id: str) -> tuple[int, int]:
+    """Land a staged run: write its final files into the source directory and
+    replay its write statements on the real database. Returns (files, statements)."""
+    from saferun.report import replay_db
+
+    rec = journal.get_run(run_id)
+    if not rec.source_dir:
+        raise ValueError(f"run {run_id} has no source directory")
+    files = apply_files(journal, rec.id, HostDir(Path(rec.source_dir)))
+    statements = 0
+    db_path = rec.meta.get("db_path")
+    if db_path:
+        statements = replay_db(journal, rec.id, Path(db_path))
+    journal.update_meta(rec.id, applied=True)
+    return files, statements
 
 
 def undo_run(journal: Journal, run_id: str, step: int | None = None) -> UndoReport:
