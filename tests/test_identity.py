@@ -179,7 +179,9 @@ def test_firecracker_forks_differ(tmp_path):
         forks = [base.fork(snap) for _ in range(3)]
         try:
             report = compare_forks([f.probe() for f in forks], host_time=time.time())
-            assert set(report["shared"]) <= {"boot_id"}
+            # boot_id is fixed at boot; the clocks agree because each fork was set
+            # to the host's time, which the drift check confirms
+            assert set(report["shared"]) <= {"boot_id", "time"}
             assert all(drift < 5 for drift in report["clock_drift_s"])
         finally:
             for f in forks:
