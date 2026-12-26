@@ -1,0 +1,33 @@
+{
+  "command": "uv run python scripts/load_journal.py --backend docker --steps 200 --files 500",
+  "environment": {
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "904e7fe",
+    "backend": "docker",
+    "timestamp": "2026-12-26T12:13:28+00:00",
+    "docker_server": "28.0.4",
+    "docker_os": "linux/amd64"
+  },
+  "steps": 200,
+  "files": 500,
+  "bare_step_s": {
+    "median": 0.06352156100001594,
+    "p95": 0.0666272089999893
+  },
+  "journaled_step_s": {
+    "median": 0.22136449650008672,
+    "p95": 0.23204246800014516,
+    "total": 44.39619676800157
+  },
+  "actions": 400,
+  "store_bytes": 9987,
+  "journal_bytes": 200704,
+  "close_s": 0.14816369899995152,
+  "undo_s": 0.018576875999997355,
+  "reverted": 400,
+  "exceptions": 0,
+  "restored": true
+}
