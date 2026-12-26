@@ -48,12 +48,14 @@ def format_diff(journal: Journal, run_id: str) -> str:
     last_after: dict[str, bytes | None] = {}
     db_lines: list[str] = []
     net_lines: list[str] = []
+    dir_first: dict[str, str] = {}
+    dir_last: dict[str, str] = {}
     for e in journal.entries(run_id):
         a = e.action
         if isinstance(a, FileAction):
             if a.op in ("mkdir", "rmdir"):
-                first_before.setdefault(a.path, b"" if a.op == "mkdir" else None)
-                last_after[a.path] = None if a.op == "rmdir" else b""
+                dir_first.setdefault(a.path, a.op)
+                dir_last[a.path] = a.op
                 continue
             before = journal.store.get(a.before_hash) if a.before_hash else None
             after = journal.store.get(a.after_hash) if a.after_hash else None
@@ -93,6 +95,10 @@ def format_diff(journal: Journal, run_id: str) -> str:
                 b_lines, a_lines, fromfile=f"a/{path}", tofile=f"b/{path}", n=2
             )
         )
+    for path in sorted(dir_last):
+        if dir_first[path] == dir_last[path]:
+            label = "directory created" if dir_last[path] == "mkdir" else "directory removed"
+            out.append(f"--- {path}/ ({label})")
     if db_lines:
         out.append("database statements:")
         out.extend(db_lines)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -72,6 +73,9 @@ class RunRecord:
     meta: dict[str, Any]
 
 
+_OPEN_LOCK = threading.Lock()
+
+
 class Journal:
     """Owns `journal.sqlite` and `store/` under one home directory."""
 
@@ -80,10 +84,13 @@ class Journal:
         self.home.mkdir(parents=True, exist_ok=True)
         self.store = ContentStore(self.home / "store")
         self.path = self.home / "journal.sqlite"
-        self._conn = sqlite3.connect(self.path, check_same_thread=False)
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.executescript(SCHEMA)
-        self._conn.commit()
+        # Several runs (a race) open one journal at once: switching to WAL and
+        # creating the schema is done by one thread at a time.
+        with _OPEN_LOCK:
+            self._conn = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.executescript(SCHEMA)
+            self._conn.commit()
 
     def close(self) -> None:
         self._conn.close()
