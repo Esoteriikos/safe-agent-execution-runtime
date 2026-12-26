@@ -20,7 +20,7 @@ through the process and docker backends instead.
 
 from __future__ import annotations
 
-from .base import ExecResult, Sandbox, SandboxError, SnapshotRef
+from .base import ExecResult, Sandbox, SandboxConfig, SandboxError, SnapshotRef
 
 _MSG = "firecracker backend is not implemented: needs a Linux host with /dev/kvm"
 
@@ -48,6 +48,12 @@ class FirecrackerSandbox(Sandbox):
 
     def destroy(self) -> None:
         return None
+
+    @classmethod
+    def from_snapshot(
+        cls, snapshot: SnapshotRef, config: SandboxConfig | None = None
+    ) -> FirecrackerSandbox:
+        raise SandboxError(_MSG)
 
     def read_file(self, path: str) -> bytes:
         raise SandboxError(_MSG)

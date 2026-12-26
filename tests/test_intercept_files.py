@@ -9,14 +9,14 @@ from saferun.journal import Journal
 
 
 @pytest.fixture
-def ctx(tmp_path, process_sandbox):
+def ctx(tmp_path, local_sandbox):
     j = Journal(tmp_path / "home")
-    run = j.create_run("process")
-    watcher = WorkspaceWatcher(process_sandbox, j, run)
-    process_sandbox.write_file("keep.txt", b"original")
+    run = j.create_run("local")
+    watcher = WorkspaceWatcher(local_sandbox, j, run)
+    local_sandbox.write_file("keep.txt", b"original")
     watcher.sync()
     tools = FileTools(watcher, lambda tool, summary: j.begin_step(run, tool, summary))
-    return j, run, watcher, tools, process_sandbox
+    return j, run, watcher, tools, local_sandbox
 
 
 def test_tools_record_each_change(ctx):

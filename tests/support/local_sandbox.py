@@ -1,8 +1,9 @@
-"""Process backend: a subprocess in a temporary directory with a restricted environment.
+"""Test double for the Sandbox interface: a subprocess in a temporary directory.
 
-This backend isolates nothing but the working directory and the environment.
-It exists so the journal, undo engine and agent loop can be tested quickly on
-any machine. It is not a security boundary.
+It isolates nothing but the working directory and the environment. It exists
+so the journal, undo engine, broker and agent loop can be tested on any
+machine without a VM or a container. It lives under tests/ on purpose and is
+not part of the product.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .base import (
+from saferun.sandbox.base import (
     ExecResult,
     Sandbox,
     SandboxConfig,
@@ -62,14 +63,14 @@ def restricted_env(
     env["APPDATA"] = env["LOCALAPPDATA"] = scratch
     env["TMPDIR"] = env["TEMP"] = env["TMP"] = scratch
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["SAFERUN_SANDBOX"] = "process"
+    env["SAFERUN_SANDBOX"] = "local"
     if extra:
         env.update(extra)
     return env
 
 
-class ProcessSandbox(Sandbox):
-    name = "process"
+class LocalSandbox(Sandbox):
+    name = "local"
 
     def __init__(
         self,
@@ -155,10 +156,10 @@ class ProcessSandbox(Sandbox):
         self._snapshots.append(target)
         return SnapshotRef(backend=self.name, ref=str(target), sandbox_id=self.id)
 
-    def fork(self, snapshot: SnapshotRef | None = None) -> ProcessSandbox:
+    def fork(self, snapshot: SnapshotRef | None = None) -> LocalSandbox:
         if snapshot is None:
             snapshot = self.snapshot()
-        return ProcessSandbox.from_snapshot(snapshot, config=self.config, root=self._root)
+        return LocalSandbox.from_snapshot(snapshot, config=self.config, root=self._root)
 
     @classmethod
     def from_snapshot(
@@ -166,7 +167,7 @@ class ProcessSandbox(Sandbox):
         snapshot: SnapshotRef,
         config: SandboxConfig | None = None,
         root: Path | None = None,
-    ) -> ProcessSandbox:
+    ) -> LocalSandbox:
         if snapshot.backend != cls.name:
             raise SandboxError(f"snapshot is for backend {snapshot.backend}, not {cls.name}")
         source = Path(snapshot.ref)

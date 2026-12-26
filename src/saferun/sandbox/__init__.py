@@ -1,8 +1,6 @@
-"""Sandbox backends: process (fast, no isolation), docker, firecracker (stub)."""
+"""Sandbox backends: firecracker (microVM, primary) and docker (container)."""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from .base import (
     ExecResult,
@@ -15,32 +13,25 @@ from .base import (
 )
 from .docker import DockerSandbox, docker_available
 from .firecracker import FirecrackerSandbox
-from .process import ProcessSandbox
 
 BACKENDS: dict[str, type[Sandbox]] = {
-    "process": ProcessSandbox,
-    "docker": DockerSandbox,
     "firecracker": FirecrackerSandbox,
+    "docker": DockerSandbox,
 }
 
 
-def create_sandbox(config: SandboxConfig, root: Path | None = None) -> Sandbox:
+def create_sandbox(config: SandboxConfig) -> Sandbox:
     cls = BACKENDS.get(config.backend)
     if cls is None:
         raise SandboxError(f"unknown backend {config.backend!r}; known: {sorted(BACKENDS)}")
-    if cls is ProcessSandbox:
-        return ProcessSandbox(config, root=root)
     return cls(config)
 
 
-def sandbox_from_snapshot(
-    snapshot: SnapshotRef, config: SandboxConfig | None = None, root: Path | None = None
-) -> Sandbox:
-    if snapshot.backend == "process":
-        return ProcessSandbox.from_snapshot(snapshot, config=config, root=root)
-    if snapshot.backend == "docker":
-        return DockerSandbox.from_snapshot(snapshot, config=config)
-    raise SandboxError(f"cannot restore snapshot for backend {snapshot.backend!r}")
+def sandbox_from_snapshot(snapshot: SnapshotRef, config: SandboxConfig | None = None) -> Sandbox:
+    cls = BACKENDS.get(snapshot.backend)
+    if cls is None:
+        raise SandboxError(f"cannot restore snapshot for backend {snapshot.backend!r}")
+    return cls.from_snapshot(snapshot, config=config)
 
 
 __all__ = [
@@ -48,7 +39,6 @@ __all__ = [
     "DockerSandbox",
     "ExecResult",
     "FirecrackerSandbox",
-    "ProcessSandbox",
     "Sandbox",
     "SandboxConfig",
     "SandboxError",

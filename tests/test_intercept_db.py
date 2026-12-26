@@ -23,7 +23,7 @@ def dump(conn: sqlite3.Connection, table: str):
 @pytest.fixture
 def db(tmp_path):
     j = Journal(tmp_path / "home")
-    run = j.create_run("process")
+    run = j.create_run("local")
     raw = sqlite3.connect(tmp_path / "app.sqlite")
     raw.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, score REAL)")
     raw.executemany("INSERT INTO users (name, score) VALUES (?, ?)", [("a", 1.0), ("b", 2.0)])

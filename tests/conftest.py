@@ -4,7 +4,8 @@ import os
 
 import pytest
 
-from saferun.sandbox import ProcessSandbox, SandboxConfig, docker_available
+from saferun.sandbox import SandboxConfig, docker_available
+from support.local_sandbox import LocalSandbox
 
 DOCKER_UP = docker_available()
 
@@ -19,8 +20,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 @pytest.fixture
-def process_sandbox(tmp_path):
-    sb = ProcessSandbox(SandboxConfig(backend="process"), root=tmp_path / "sandboxes")
+def local_sandbox(tmp_path):
+    sb = LocalSandbox(SandboxConfig(backend="local"), root=tmp_path / "sandboxes")
     sb.start()
     yield sb
     sb.destroy()

@@ -12,17 +12,18 @@ from hypothesis import strategies as st
 from saferun.intercept import FileTools, JournaledConnection, WorkspaceWatcher
 from saferun.intercept.network import record_network
 from saferun.journal import Journal
-from saferun.sandbox import ProcessSandbox, SandboxConfig
+from saferun.sandbox import SandboxConfig
 from saferun.undo import UndoEngine
+from support.local_sandbox import LocalSandbox
 
 
 class Harness:
-    """A process sandbox with a journaled file tool set and one sqlite database."""
+    """A local sandbox with a journaled file tool set and one sqlite database."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
         self.journal = Journal(root / "home")
-        self.sandbox = ProcessSandbox(SandboxConfig(), root=root / "sb")
+        self.sandbox = LocalSandbox(SandboxConfig(backend="local"), root=root / "sb")
         self.sandbox.start()
         self.db_path = root / "app.sqlite"
         raw = sqlite3.connect(self.db_path)

@@ -63,7 +63,7 @@ def via_proxy(proxy_url: str, url: str, method: str = "GET", data: bytes | None 
 
 def test_proxy_records_requests(tmp_path, echo_server):
     j = Journal(tmp_path / "home")
-    run = j.create_run("process")
+    run = j.create_run("local")
     with RecordingProxy(j, run, lambda t, s: j.begin_step(run, t, s)) as proxy:
         status, body = via_proxy(proxy.url, f"{echo_server}/items?x=1")
         assert status == 200 and json.loads(body)["path"] == "/items?x=1"
@@ -82,7 +82,7 @@ def test_proxy_records_requests(tmp_path, echo_server):
 
 def test_proxy_blocks_hosts_not_allowed(tmp_path, echo_server):
     j = Journal(tmp_path / "home")
-    run = j.create_run("process")
+    run = j.create_run("local")
     with RecordingProxy(
         j, run, lambda t, s: j.begin_step(run, t, s), allow_hosts={"example.org"}
     ) as proxy:
