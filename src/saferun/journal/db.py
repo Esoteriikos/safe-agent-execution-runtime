@@ -59,6 +59,27 @@ def now() -> str:
 
 
 @dataclass
+class StepRecord:
+    step: int
+    started_at: str
+    finished_at: str | None
+    tool: str
+    summary: str
+
+    @property
+    def refused(self) -> bool:
+        return self.tool.startswith("denied:")
+
+    @property
+    def duration_s(self) -> float | None:
+        if not self.finished_at:
+            return None
+        start = datetime.fromisoformat(self.started_at)
+        end = datetime.fromisoformat(self.finished_at)
+        return max(0.0, (end - start).total_seconds())
+
+
+@dataclass
 class RunRecord:
     id: str
     created_at: str
@@ -90,7 +111,14 @@ class Journal:
             self._conn = sqlite3.connect(self.path, check_same_thread=False, timeout=30)
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.executescript(SCHEMA)
+            self._migrate()
             self._conn.commit()
+
+    def _migrate(self) -> None:
+        """Columns added after the first release, for journals written before them."""
+        cols = {r[1] for r in self._conn.execute("PRAGMA table_info(steps)")}
+        if "finished_at" not in cols:
+            self._conn.execute("ALTER TABLE steps ADD COLUMN finished_at TEXT")
 
     def close(self) -> None:
         self._conn.close()
@@ -176,12 +204,35 @@ class Journal:
             "SELECT COALESCE(MAX(step), 0) + 1 FROM steps WHERE run_id = ?", (run_id,)
         ).fetchone()
         step = int(row[0])
+        ts = now()
+        # The previous step ends when the next one begins; close() ends the last.
+        self._conn.execute(
+            "UPDATE steps SET finished_at = ? WHERE run_id = ? AND finished_at IS NULL",
+            (ts, run_id),
+        )
         self._conn.execute(
             "INSERT INTO steps (run_id, step, started_at, tool, summary) VALUES (?,?,?,?,?)",
-            (run_id, step, now(), tool, summary),
+            (run_id, step, ts, tool, summary),
         )
         self._conn.commit()
         return step
+
+    def finish_steps(self, run_id: str) -> None:
+        self._conn.execute(
+            "UPDATE steps SET finished_at = ? WHERE run_id = ? AND finished_at IS NULL",
+            (now(), run_id),
+        )
+        self._conn.commit()
+
+    def step_records(self, run_id: str) -> list[StepRecord]:
+        return [
+            StepRecord(*r)
+            for r in self._conn.execute(
+                "SELECT step, started_at, finished_at, tool, summary FROM steps"
+                " WHERE run_id = ? ORDER BY step",
+                (run_id,),
+            )
+        ]
 
     def steps(self, run_id: str) -> list[tuple[int, str, str, str]]:
         return [

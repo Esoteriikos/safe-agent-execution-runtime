@@ -156,6 +156,13 @@ def race(
             summary=summary,
             error=error,
         )
+        ctx.journal.update_meta(
+            ctx.run_id,
+            race_check=check_ok,
+            race_passed=outcome.passed,
+            race_duration_s=outcome.duration_s,
+            race_error=error,
+        )
         return outcome, ctx
 
     if parallel and len(candidates) > 1:

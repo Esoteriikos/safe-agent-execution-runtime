@@ -21,3 +21,15 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group ui-test
+      - run: uv run playwright install --with-deps chromium
+      - name: Review screen in Chromium
+        run: uv run pytest -q -m browser -rs tests/test_review_browser.py

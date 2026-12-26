@@ -15,7 +15,8 @@ Every measurement in the README is produced by the `measure` workflow (`.github/
 | 9 | `uv run python scripts/parallel_forks.py --backend firecracker` | KVM, 2 GB RAM free | 10 s | row "4 forks in parallel", Firecracker; `results/firecracker/parallel_forks.json` |
 | 10 | `uv run python scripts/fork_identity.py --backend firecracker` | KVM | 10 s | row "machine identity shared by 4 forks", Firecracker; `results/firecracker/fork_identity.json` |
 | 11 | `uv run python scripts/load_journal.py --backend firecracker` | KVM | 30 s | row "undo a 200-step run", Firecracker; `results/firecracker/load_journal.json`; the table in `docs/writeup.md` |
-| 12 | the same five scripts with `--backend docker` | Docker | 150 s | the Docker rows; `results/docker/` |
+| 12 | `uv sync --group ui-test && uv run playwright install --with-deps chromium && uv run python scripts/review_screenshot.py --backend firecracker --out docs/review.png` | KVM, Chromium | 60 s | the README screenshot `docs/review.png`; `results/firecracker/review_screenshot.json` |
+| 13 | the same five measurement scripts with `--backend docker` | Docker | 150 s | the Docker rows; `results/docker/` |
 
 If `/dev/kvm` is owned by root only: `sudo chmod 666 /dev/kvm` for the session, or add the user to the `kvm` group.
 

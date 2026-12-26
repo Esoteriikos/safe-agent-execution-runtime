@@ -172,6 +172,7 @@ class RunContext:
                 self.apply_to_host()
         finally:
             self.sandbox.destroy()
+            self.journal.finish_steps(self.run_id)
             self.journal.set_status(self.run_id, status)
 
     # ----- applying and undoing -------------------------------------
