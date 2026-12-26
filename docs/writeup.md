@@ -49,14 +49,29 @@ On Firecracker without a refresh, kernel random bytes and kernel-generated uuids
 
 The same scripts on a Windows 11 laptop with Docker Desktop 28.1.1 (WSL2), commits 986fc34 and 422235b: fresh container + copy 416.74 s, snapshot 25.13 s, fork 32.98 s, 4 parallel forks 19.95 s against 1310.10 s for 3 sequential attempts. `docker exec` there costs 2 s and more per call with stalls of minutes; the failing-run suite did not complete on it. Those numbers are in `results/docker-windows/`.
 
-Load and failure tests: `scripts/load_journal.py` (200 steps, each a journaled file write, a row insert and a command, on a 500-file workspace, against the same writes on a bare sandbox) runs in the `measure` workflow and writes `results/<backend>/load_journal.json`; its numbers are added here once that run is in. The failure tests in `tests/test_failures.py` show undo restoring files and database after the host process died mid-run, after the sandbox vanished between two tool calls, and when run a second time.
+Load test (`scripts/load_journal.py`, commit f83b328, same runners): 200 steps, each a journaled 4 KiB file write, a row insert and a command, on a 500-file workspace, against the same file write and command on a bare sandbox with nothing recorded.
+
+| | Firecracker | Docker |
+|---|---|---|
+| bare step (write + command), median | 2.6 ms | 64 ms |
+| journaled step (write + insert + command), median / p95 | 77 ms / 218 ms | 221 ms / 232 ms |
+| whole run of 200 steps | 19.7 s | 44.4 s |
+| actions journaled | 400 | 400 |
+| content store / journal size after the run | 10 KB / 201 KB | 10 KB / 201 KB |
+| close (snapshot and apply) | 3.28 s | 0.15 s |
+| undo of all 400 actions | 0.06 s | 0.02 s |
+| files and rows restored | all | all |
+
+The journal's cost per step is the workspace hash after each tool call and command, three hashes per step here: about 75 ms on Firecracker for 500 files over vsock, and about 160 ms on Docker, where each `docker exec` is already 60 ms. The store stays small because unchanged content is shared and the before-images of 4 KiB files are deduplicated. Undo is a walk over the journal with one write per action, so it is two to three orders of magnitude faster than the run it reverses.
+
+The failure tests in `tests/test_failures.py` show undo restoring files and database after the host process died mid-run, after the sandbox vanished between two tool calls, and when run a second time. The second of those found a bug while being written: a sandbox that was gone returned an empty file listing, which the watcher journaled as every file deleted. Every workspace operation now checks that the sandbox is alive before it answers.
 
 ## Where it loses
 
 - A Firecracker snapshot copies the whole memory file and root disk: about 1 GB and 3 s per snapshot, against Docker's 8 MB layer in 60 ms. A read-only root with a separate workspace drive and diff snapshots of memory are the known fix and are not built.
 - Network side effects are recorded, not undone. A POST that created a remote resource stays created; the undo report names it, and the policy can refuse it up front.
 - Database compensation covers SQLite tables with a rowid. `WITHOUT ROWID` tables and `ALTER TABLE` are recorded as irreversible, and the effects of triggers on other tables are not recorded.
-- The workspace diff hashes every file after every step, which grows with the tree, and a write by a background process that finishes after the step is attributed to the next step.
+- The workspace diff hashes every file after every step, which grows with the tree: on a 500-file workspace the journal turns a 2.6 ms step into a 77 ms step on Firecracker (30 times) and a 64 ms step into 221 ms on Docker. A write by a background process that finishes after the step is attributed to the next step.
 - Applying a staged run replays statements against a database that may have moved on since the copy was taken; the compensations recorded for undo refer to the rowids of the copy.
 - The guest has no network device of its own; the broker is reached from tools that run on the host.
 - Command rules are regular expressions over the command text. A command that reaches the same effect through a script file or an interpreter one-liner is not caught by them; the sandbox boundary and the journal are what hold then.

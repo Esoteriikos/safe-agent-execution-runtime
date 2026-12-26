@@ -1,0 +1,35 @@
+{
+  "command": "uv run python scripts/load_journal.py --backend firecracker --steps 200 --files 500",
+  "environment": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "saferun_commit": "904e7fe",
+    "backend": "firecracker",
+    "timestamp": "2026-12-26T12:13:27+00:00",
+    "firecracker": [
+      "Firecracker v1.10.1"
+    ],
+    "kernel": "/home/runner/work/safe-agent-execution-runtime/safe-agent-execution-runtime/images/vmlinux"
+  },
+  "steps": 200,
+  "files": 500,
+  "bare_step_s": {
+    "median": 0.0025920699999915087,
+    "p95": 0.0027403490000210695
+  },
+  "journaled_step_s": {
+    "median": 0.07701082949999716,
+    "p95": 0.21837978600001406,
+    "total": 19.741635648999846
+  },
+  "actions": 400,
+  "store_bytes": 9987,
+  "journal_bytes": 200704,
+  "close_s": 3.275224114999986,
+  "undo_s": 0.05874197999997932,
+  "reverted": 400,
+  "exceptions": 0,
+  "restored": true
+}
