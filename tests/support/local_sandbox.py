@@ -15,9 +15,11 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 from saferun.sandbox.base import (
     ExecResult,
+    Identity,
     Sandbox,
     SandboxConfig,
     SandboxError,
@@ -118,7 +120,7 @@ class LocalSandbox(Sandbox):
             proc = subprocess.run(
                 argv,
                 cwd=self.workdir,
-                env=restricted_env(self.workdir, self.config.env, self._home),
+                env=restricted_env(self.workdir, self.exec_env(), self._home),
                 capture_output=True,
                 timeout=timeout_s or self.config.timeout_s,
                 check=False,
@@ -177,7 +179,24 @@ class LocalSandbox(Sandbox):
         child.start()
         shutil.rmtree(child.workdir)
         shutil.copytree(source, child.workdir, symlinks=True)
+        if child.config.fresh_identity:
+            child.refresh_identity()
         return child
+
+    def refresh_identity(self, identity: Identity | None = None) -> dict[str, Any]:
+        """A subprocess double has no machine of its own: the identity reaches
+        commands through the environment only."""
+        self.identity = identity or Identity.fresh(self.id)
+        return {"applied": ["env"], "skipped": {"sethostname": "no machine to rename"}}
+
+    def probe(self) -> dict[str, Any]:
+        self._check_running()
+        ident = self.identity
+        return {
+            "hostname": ident.hostname if ident else self.id,
+            "machine_id": ident.machine_id if ident else None,
+            "time": time.time(),
+        }
 
     def destroy(self) -> None:
         self.started = False

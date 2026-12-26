@@ -13,6 +13,9 @@ import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
+from typing import Any
+
+from .identity import Identity
 
 
 class SandboxError(RuntimeError):
@@ -63,6 +66,9 @@ class SandboxConfig:
     mem_mib: int = 512
     boot_args: str = "console=ttyS0 reboot=k panic=1 pci=off init=/opt/saferun/init"
     boot_timeout_s: float = 60.0
+    # Give every fork a new hostname, machine id, entropy and clock. Off only for
+    # measuring what forks share without it.
+    fresh_identity: bool = True
 
 
 def new_id(prefix: str = "sb") -> str:
@@ -92,6 +98,7 @@ class Sandbox(ABC):
         self.id = sandbox_id or new_id()
         self.paused = False
         self.started = False
+        self.identity: Identity | None = None
 
     # ----- lifecycle ---------------------------------------------------
     @abstractmethod
@@ -144,6 +151,24 @@ class Sandbox(ABC):
     @abstractmethod
     def list_dirs(self) -> set[str]:
         """Every directory in the workspace, relative posix paths."""
+
+    # ----- identity --------------------------------------------------
+    def refresh_identity(self, identity: Identity | None = None) -> dict[str, Any]:
+        """Make this sandbox a new machine. Backends apply what they can and
+        report it as {"applied": [...], "skipped": {part: reason}}."""
+        self.identity = identity or Identity.fresh(self.id)
+        return {"applied": [], "skipped": {"all": f"{self.name} backend has no identity support"}}
+
+    def probe(self) -> dict[str, Any]:
+        """Values that tell one machine from another; see identity.PROBE_FIELDS."""
+        raise SandboxError(f"{self.name} backend cannot probe its identity")
+
+    def exec_env(self) -> dict[str, str]:
+        """Environment for commands: the config's plus the identity's."""
+        env = dict(self.config.env)
+        if self.identity is not None:
+            env.update(self.identity.env())
+        return env
 
     # ----- helpers ---------------------------------------------------
     def _check_running(self) -> None:

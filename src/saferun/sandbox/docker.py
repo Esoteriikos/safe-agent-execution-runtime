@@ -13,9 +13,11 @@ import shlex
 import shutil
 import subprocess
 import time
+from typing import Any
 
 from .base import (
     ExecResult,
+    Identity,
     Sandbox,
     SandboxConfig,
     SandboxError,
@@ -64,6 +66,9 @@ class DockerSandbox(Sandbox):
         self.image = image or self.config.image
         self.container = f"saferun-{self.id}"
         self._snapshots: list[str] = []
+        # The hostname and environment are fixed when the container starts,
+        # so every container gets its identity up front.
+        self.identity = Identity.fresh(self.id)
 
     # ----- lifecycle ---------------------------------------------------
     def start(self) -> None:
@@ -80,12 +85,17 @@ class DockerSandbox(Sandbox):
             WORKSPACE,
             "--label",
             "saferun=1",
+            "--hostname",
+            self.identity.hostname if self.identity else self.id,
         ]
-        for key, value in self.config.env.items():
+        for key, value in self.exec_env().items():
             args += ["-e", f"{key}={value}"]
         args += [self.image, "sh", "-c", f"mkdir -p {WORKSPACE} && exec sleep infinity"]
         _docker(*args, timeout=300)
         self.started = True
+        if self.config.fresh_identity and self.image == self.config.image:
+            # A base container gets its machine id written; forks get theirs in from_snapshot.
+            self.refresh_identity(self.identity)
 
     def exec(self, cmd: str | list[str], timeout_s: float | None = None) -> ExecResult:
         self._check_running()
@@ -143,7 +153,50 @@ class DockerSandbox(Sandbox):
             raise SandboxError(f"snapshot is for backend {snapshot.backend}, not {cls.name}")
         child = cls(config=config, sandbox_id=new_id(), image=snapshot.ref)
         child.start()
+        if child.config.fresh_identity:
+            child.refresh_identity(child.identity)
         return child
+
+    def refresh_identity(self, identity: Identity | None = None) -> dict[str, Any]:
+        """A container's hostname and kernel entropy are already its own; the
+        machine id, which `docker commit` carries into every fork, is rewritten."""
+        self._check_running()
+        applied: list[str] = []
+        skipped: dict[str, str] = {}
+        if identity is not None and identity is not self.identity:
+            self.identity = identity
+            skipped["sethostname"] = "fixed when the container started"
+            skipped["env"] = "fixed when the container started"
+        assert self.identity is not None
+        res = self.exec(f"echo {self.identity.machine_id} > /etc/machine-id")
+        if res.ok:
+            applied.append("/etc/machine-id")
+        else:
+            skipped["/etc/machine-id"] = res.stderr.strip() or f"exit code {res.exit_code}"
+        return {"applied": applied, "skipped": skipped}
+
+    def probe(self) -> dict[str, Any]:
+        self._check_running()
+        script = (
+            "hostname; cat /etc/machine-id 2>/dev/null; echo; "
+            "cat /proc/sys/kernel/random/boot_id; "
+            "head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n'; echo; "
+            "cat /proc/sys/kernel/random/uuid; date +%s"
+        )
+        res = self.exec(script)
+        if not res.ok:
+            raise SandboxError(f"probe failed: {res.stderr}")
+        hostname, machine_id, boot_id, kernel_random, uuid, when = (
+            res.stdout.splitlines() + [""] * 6
+        )[:6]
+        return {
+            "hostname": hostname.strip(),
+            "machine_id": machine_id.strip() or None,
+            "boot_id": boot_id.strip(),
+            "kernel_random": kernel_random.strip(),
+            "uuid": uuid.strip(),
+            "time": float(when.strip() or 0),
+        }
 
     def destroy(self) -> None:
         if self.started:

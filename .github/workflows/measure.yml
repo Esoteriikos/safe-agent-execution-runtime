@@ -52,13 +52,15 @@ jobs:
           sudo chown "$(id -u):$(id -g)" images/rootfs.ext4
           ls -l images
       - name: Firecracker contract test
-        run: uv run pytest -q -m kvm -rs tests/test_firecracker.py
+        run: uv run pytest -q -m kvm -rs
       - name: Failing-run suite on Firecracker
         run: uv run python scripts/failing_runs.py --backend firecracker
       - name: Snapshot and fork timings on Firecracker
         run: uv run python scripts/bench_snapshot.py --backend firecracker
       - name: Parallel forks on Firecracker
         run: uv run python scripts/parallel_forks.py --backend firecracker
+      - name: Fork identity on Firecracker
+        run: uv run python scripts/fork_identity.py --backend firecracker
       - name: Firecracker logs on failure
         if: failure()
         run: find "$SAFERUN_FC_STATE" -name firecracker.log -exec sh -c 'echo "== $1"; tail -n 50 "$1"' _ {} \; 2>/dev/null || true
@@ -86,6 +88,8 @@ jobs:
         run: uv run python scripts/bench_snapshot.py --backend docker
       - name: Parallel forks on Docker
         run: uv run python scripts/parallel_forks.py --backend docker
+      - name: Fork identity on Docker
+        run: uv run python scripts/fork_identity.py --backend docker
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -28,6 +28,7 @@ from saferun.guest.agent import AGENT_PORT, recv_frame, send_frame
 
 from .base import (
     ExecResult,
+    Identity,
     Sandbox,
     SandboxConfig,
     SandboxError,
@@ -269,7 +270,7 @@ class FirecrackerSandbox(Sandbox):
     def exec(self, cmd: str | list[str], timeout_s: float | None = None) -> ExecResult:
         self._check_running()
         reply = self.agent.call(
-            "exec", cmd=cmd, timeout=timeout_s or self.config.timeout_s, env=self.config.env
+            "exec", cmd=cmd, timeout=timeout_s or self.config.timeout_s, env=self.exec_env()
         )
         return ExecResult(
             exit_code=int(reply["exit_code"]),
@@ -338,7 +339,20 @@ class FirecrackerSandbox(Sandbox):
         child = cls(config=config, sandbox_id=new_id())
         child._snapshot_source = snap_dir
         child.start()
+        if child.config.fresh_identity:
+            child.refresh_identity()
         return child
+
+    def refresh_identity(self, identity: Identity | None = None) -> dict[str, Any]:
+        self._check_running()
+        self.identity = identity or Identity.fresh(self.id)
+        reply = self.agent.call("identity", **self.identity.as_request())
+        return {"applied": reply.get("applied", []), "skipped": reply.get("skipped", {})}
+
+    def probe(self) -> dict[str, Any]:
+        self._check_running()
+        reply = self.agent.call("probe")
+        return {k: v for k, v in reply.items() if k != "ok"}
 
     def _kill(self) -> None:
         if self._proc is not None and self._proc.poll() is None:

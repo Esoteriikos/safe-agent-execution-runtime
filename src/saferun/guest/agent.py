@@ -14,6 +14,7 @@ import base64
 import hashlib
 import json
 import os
+import random
 import socket
 import struct
 import subprocess
@@ -135,6 +136,55 @@ class Workspace:
             os.sync()
         return {}
 
+    # ----- identity -----
+    def op_probe(self, req: dict[str, Any]) -> dict[str, Any]:
+        """Values that tell one machine from another. Compared across forks."""
+        return {
+            "hostname": socket.gethostname(),
+            "machine_id": _read_text("/etc/machine-id"),
+            "boot_id": _read_text("/proc/sys/kernel/random/boot_id"),
+            "process_random": random.random(),
+            "kernel_random": os.urandom(16).hex(),
+            "uuid": _read_text("/proc/sys/kernel/random/uuid"),
+            "time": time.time(),
+            "pid": os.getpid(),
+        }
+
+    def op_identity(self, req: dict[str, Any]) -> dict[str, Any]:
+        """Make this machine a new one: hostname, machine id, entropy, clock,
+        the agent's own random state and the environment of later commands.
+        Every part that this platform or these privileges do not allow is
+        reported under `skipped` instead of failing the whole op."""
+        applied: list[str] = []
+        skipped: dict[str, str] = {}
+
+        def attempt(name: str, fn: Any) -> None:
+            try:
+                fn()
+                applied.append(name)
+            except (OSError, AttributeError, ValueError, ImportError) as exc:
+                skipped[name] = f"{type(exc).__name__}: {exc}"
+
+        hostname = str(req.get("hostname", ""))
+        if hostname:
+            attempt("sethostname", lambda: socket.sethostname(hostname))  # type: ignore[attr-defined]
+            attempt("/etc/hostname", lambda: _write_text("/etc/hostname", hostname + "\n"))
+        machine_id = str(req.get("machine_id", ""))
+        if machine_id:
+            attempt("/etc/machine-id", lambda: _write_text("/etc/machine-id", machine_id + "\n"))
+        seed = bytes.fromhex(str(req.get("seed", ""))) if req.get("seed") else b""
+        if seed:
+            attempt("kernel_entropy", lambda: _add_kernel_entropy(seed))
+            random.seed(seed)
+            applied.append("process_random")
+        if req.get("time") is not None:
+            attempt("clock", lambda: _set_clock(float(req["time"])))
+        for key, value in (req.get("env") or {}).items():
+            os.environ[str(key)] = str(value)
+        if req.get("env"):
+            applied.append("env")
+        return {"applied": applied, "skipped": skipped}
+
     def handle(self, req: dict[str, Any]) -> dict[str, Any]:
         op = req.get("op", "")
         fn = getattr(self, f"op_{op}", None)
@@ -146,6 +196,39 @@ class Workspace:
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         result["ok"] = True
         return result
+
+
+def _read_text(path: str) -> str | None:
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return None
+
+
+def _write_text(path: str, text: str) -> None:
+    Path(path).write_text(text)
+
+
+def _add_kernel_entropy(seed: bytes) -> None:
+    """Credit `seed` to the kernel pool and force the CRNG to reseed, so
+    /dev/urandom in this fork no longer continues the snapshot's sequence.
+    RNDADDENTROPY and RNDRESEEDCRNG are root-only Linux ioctls."""
+    import fcntl  # Linux only; the OSError/ImportError path reports it as skipped
+    import struct
+
+    rnd_add_entropy = 0x40085203
+    rnd_reseed_crng = 0x5207
+    payload = struct.pack("ii", len(seed) * 8, len(seed)) + seed
+    fd = os.open("/dev/urandom", os.O_RDWR)
+    try:
+        fcntl.ioctl(fd, rnd_add_entropy, payload)
+        fcntl.ioctl(fd, rnd_reseed_crng)
+    finally:
+        os.close(fd)
+
+
+def _set_clock(when: float) -> None:
+    os.clock_settime(time.CLOCK_REALTIME, when)  # type: ignore[attr-defined]
 
 
 def serve(listener: socket.socket, workspace: Workspace, once: bool = False) -> None:
