@@ -46,7 +46,10 @@ def environment(backend: str) -> dict[str, Any]:
 
 
 def write_result(name: str, payload: dict[str, Any]) -> Path:
-    RESULTS.mkdir(exist_ok=True)
-    path = RESULTS / f"{name}.json"
+    """Write results/<backend>/<name>.json; the backend comes from the environment record."""
+    backend = str(payload.get("environment", {}).get("backend", "unknown"))
+    folder = RESULTS / backend
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.json"
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return path

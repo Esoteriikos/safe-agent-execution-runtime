@@ -5,7 +5,7 @@ The experiment compares the wall time of K forks in parallel against K
 sequential attempts that each start a fresh sandbox.
 
 Usage: uv run python scripts/parallel_forks.py [--backend docker|firecracker] [--forks K]
-Writes results/parallel_forks.json.
+Writes results/<backend>/parallel_forks.json.
 """
 
 from __future__ import annotations

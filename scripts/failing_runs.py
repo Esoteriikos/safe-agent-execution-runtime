@@ -9,7 +9,7 @@ away when the attempt fails. That discards the sandbox filesystem but leaves
 anything the attempt did to the database and to remote services in place.
 
 Usage: uv run python scripts/failing_runs.py [--backend docker|firecracker] [--image IMG]
-Writes results/failing_runs.json and results/failing_runs.md.
+Writes results/<backend>/failing_runs.json and failing_runs.md.
 """
 
 from __future__ import annotations

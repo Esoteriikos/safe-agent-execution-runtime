@@ -6,7 +6,7 @@ per attempt" costs. Snapshot: `snapshot()` on a running sandbox. Fork: start a
 sandbox from that snapshot.
 
 Usage: uv run python scripts/bench_snapshot.py [--backend docker|firecracker] [--repeat N] [--mib M]
-Writes results/snapshot_fork.json.
+Writes results/<backend>/snapshot_fork.json.
 """
 
 from __future__ import annotations
