@@ -5,18 +5,18 @@ import os
 import pytest
 
 from saferun.sandbox import SandboxConfig, docker_available
+from saferun.sandbox.firecracker import kvm_available
 from support.local_sandbox import LocalSandbox
 
 DOCKER_UP = docker_available()
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if DOCKER_UP:
-        return
-    skip = pytest.mark.skip(reason="Docker daemon is not running")
     for item in items:
-        if "docker" in item.keywords:
-            item.add_marker(skip)
+        if "docker" in item.keywords and not DOCKER_UP:
+            item.add_marker(pytest.mark.skip(reason="Docker daemon is not running"))
+        if "kvm" in item.keywords and not kvm_available():
+            item.add_marker(pytest.mark.skip(reason="/dev/kvm is not available"))
 
 
 @pytest.fixture
